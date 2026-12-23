@@ -1,0 +1,25 @@
+{
+  "groups": {
+    "code": [".", ":(exclude)docs", ":(exclude)atlas", ":(exclude).ahto", ":(exclude).github", ":(exclude,glob)*.md"],
+    "locks": [
+      ":(glob)**/go.mod", ":(glob)**/go.sum", ":(glob)**/Cargo.lock", ":(glob)**/package-lock.json",
+      ":(glob)**/npm-shrinkwrap.json", ":(glob)**/yarn.lock", ":(glob)**/pnpm-lock.yaml", ":(glob)**/bun.lock",
+      ":(glob)**/poetry.lock", ":(glob)**/uv.lock", ":(glob)**/pdm.lock", ":(glob)**/Pipfile.lock",
+      ":(glob)**/requirements*.txt", ":(glob)**/Gemfile.lock", ":(glob)**/composer.lock", ":(glob)**/gradle.lockfile",
+      ":(glob)**/pom.xml", ":(glob)**/packages.lock.json", ":(glob)**/pubspec.lock", ":(glob)**/mix.lock"
+    ]
+  },
+  "env": ["CI", "CI_BASE", "CARGO_HOME", "RUSTUP_HOME", "JAVA_HOME", "LD_LIBRARY_PATH"],
+  "checks": [
+    {"name": "build", "run": "scripts/ci-todo.sh build", "inputs": ["@code"]},
+    {"name": "lint", "run": "scripts/ci-todo.sh lint", "inputs": ["@code"]},
+    {"name": "test", "run": "scripts/ci-todo.sh test", "inputs": ["@code"]},
+
+    {"name": "secrets", "run": "scripts/ci-secrets.sh", "inputs": ["."], "salt": "commit"},
+    {"name": "dependencies", "run": "python3 scripts/ci-dependencies.py", "inputs": ["@locks", "osv-scanner.toml", "scripts/ci-dependencies.py", "ci/tools.txt"], "salt": "daily"},
+    {"name": "workflows", "run": "scripts/ci-workflows.sh", "inputs": [".github", "scripts/ci-workflows.sh", "ci/tools.txt"]},
+    {"name": "merge-markers", "run": "scripts/ci-merge-markers.sh", "inputs": ["."]},
+    {"name": "records", "run": "scripts/check-atlas.sh", "inputs": ["atlas", "scripts/check-atlas.sh"]},
+    {"name": "ci-self-test", "run": "python3 scripts/ci-pr-test.py", "inputs": ["scripts/ci-pr.py", "scripts/ci-pr-test.py"]}
+  ]
+}

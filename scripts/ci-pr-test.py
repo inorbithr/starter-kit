@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""The cases scripts/ci-pr.py is tried on: what must pass, and what must be stopped.
+
+Every case is made up. A case under KNOWN is one the script gets wrong. It is here so that
+nobody has to find out twice, and so that a change that repairs one is noticed.
+Found a new false alarm? Add it here first, then change the script.
+"""
+
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("ci_pr", os.path.join(HERE, "ci-pr.py"))
+pr = importlib.util.module_from_spec(spec)
+sys.dont_write_bytecode = True
+spec.loader.exec_module(pr)
+
+# ---------------------------------------------------------------- the text
+
+TEXT_GOOD = {
+    "a command and its result": "Fixes the total.\n\n## Tested\n\n`go test ./cart` passes, 14 tests.\n",
+    "a block with output": "## Tested\n```\n$ cargo test\ntest result: ok. 31 passed\n```\n",
+    "by hand": "## Tested\nOpened the cart in Firefox, added two pens and saw 3.00.\n",
+    "said that it was not tested": "## Tested\nNot tested, because only a comment changed.\n",
+    "a list": "## What\nA fix.\n## Tested\n- [x] `npm test`\n- [x] `npm run lint`\n## Notes\nnone\n",
+    "a smaller heading": "### Tested\nRan the import with a file of 0 rows and one of 5000 rows.\n",
+    "Windows line ends": "## Tested\r\n\r\n`pytest -q` says 8 passed\r\n",
+    "a longer heading": "## Tested on Linux and macOS\n`make check` passes on both\n",
+    "another language": "## Tested\nPokrenuo sam uvoz s praznom datotekom i nije pao.\n",
+    "the hint is still there": "## Tested\n<!-- What did you run? -->\n`mix test` passes\n",
+    "bold words": "## Tested\n**By hand:** signed in, signed out, signed in again.\n",
+    "starts with a stock phrase": "## Tested\nAll tests pass, and the page loads in 0.3 s with 10,000 rows.\n",
+}
+TEXT_BAD = {
+    "empty": "",
+    "no such part": "Fixes the total in the cart. It works now.\n",
+    "the part is empty": "## Tested\n\n## Notes\nThis one is urgent, please merge.\n",
+    "only the hint": "## What\nA fix\n## Tested\n<!-- What did you run, and what did it say? -->\n",
+    "tests pass": "## Tested\nAll tests pass.\n",
+    "CI is green": "## Tested\nCI is green\n",
+    "n/a": "## Tested\nN/A\n",
+    "yes": "## Tested\n- [x] Yes\n",
+    "todo": "## Tested\nTODO\n",
+    "works": "## Tested\nEverything works fine now.\n",
+    "tested locally": "## Tested\nTested locally\n",
+    "an unfinished hint": "## Tested\n<!-- `go test ./...` passes\n",
+}
+
+# ---------------------------------------------------------------- the tests
+
+GO = "package cart\n\nimport \"testing\"\n\n"
+GO_ADD = 'func TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal("wrong")\n\t}\n}\n\n'
+GO_EMPTY = 'func TestEmpty(t *testing.T) {\n\tif Total(nil) != 0 {\n\t\tt.Errorf("wrong")\n\t}\n}\n\n'
+GO_BIG = 'func TestBig(t *testing.T) {\n\tif Add(1<<40, 1) != 1<<40+1 {\n\t\tt.Fatal("wrong")\n\t}\n}\n'
+PY_ADD = "def test_add():\n    assert add(1, 2) == 3\n\n"
+PY_EMPTY = "def test_empty():\n    assert total([]) == 0\n\n"
+JS = "import { test, expect } from 'vitest'\n\n"
+JS_ADD = "test('adds two prices', () => {\n  expect(add(1, 2)).toBe(3)\n})\n\n"
+JS_EMPTY = "test('an empty cart costs nothing', () => {\n  expect(total([])).toBe(0)\n})\n"
+RS_ADD = "    #[test]\n    fn adds() {\n        assert_eq!(add(1, 2), 3);\n    }\n\n"
+RS_EMPTY = "    #[test]\n    fn empty() {\n        assert_eq!(total(&[]), 0);\n    }\n"
+RS = "pub fn add(a: u32, b: u32) -> u32 {\n    a + b\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n"
+JAVA = "class CartTest {\n  @Test\n  void adds() {\n    assertEquals(3, cart.add(1, 2));\n  }\n\n  @Test\n  void empty() {\n    assertEquals(0, cart.total());\n  }\n}\n"
+
+# name: [(old path, new path, old content, new content)]
+TESTS_GOOD = {
+    "a new test": [("cart_test.go", "cart_test.go", GO + GO_ADD, GO + GO_ADD + GO_EMPTY)],
+    "a renamed test": [("cart_test.go", "cart_test.go", GO + GO_ADD, GO + GO_ADD.replace("TestAdd", "TestAddsTwoPrices"))],
+    "a renamed file": [("tests/test_a.py", "tests/test_cart.py", PY_ADD + PY_EMPTY, PY_ADD + PY_EMPTY)],
+    "tests moved to another file": [
+        ("tests/test_all.py", "tests/test_all.py", PY_ADD + PY_EMPTY, PY_EMPTY),
+        (None, "tests/test_add.py", "", PY_ADD),
+    ],
+    "one file split in two": [
+        ("cart.test.ts", None, JS + JS_ADD + JS_EMPTY, ""),
+        (None, "add.test.ts", "", JS + JS_ADD),
+        (None, "total.test.ts", "", JS + JS_EMPTY),
+    ],
+    "the code went away with its test": [
+        ("src/coupon.py", None, "def coupon():\n    return 0\n", ""),
+        ("tests/test_coupon.py", None, "def test_coupon():\n    assert coupon() == 0\n", ""),
+    ],
+    "three tests became one table": [
+        (
+            "cart_test.go",
+            "cart_test.go",
+            GO + GO_ADD + GO_EMPTY + GO_BIG,
+            GO + "func TestCart(t *testing.T) {\n\tfor _, c := range cases {\n\t\tt.Run(c.name, func(t *testing.T) { check(t, c) })\n\t}\n}\n",
+        )
+    ],
+    "a check moved into a helper": [
+        ("test_a.py", "test_a.py", PY_ADD, "def test_add():\n    same_total(add(1, 2), 3)\n")
+    ],
+    "the expected number changed": [("a.test.js", "a.test.js", JS + JS_ADD, JS + JS_ADD.replace("toBe(3)", "toBe(4)"))],
+    "a skip was taken out": [
+        ("test_a.py", "test_a.py", "@pytest.mark.skip(reason='slow')\n" + PY_ADD, PY_ADD)
+    ],
+    "a new test that needs a database": [
+        (
+            "db_test.go",
+            "db_test.go",
+            GO + GO_ADD,
+            GO + GO_ADD + 'func TestSave(t *testing.T) {\n\tif os.Getenv("DB") == "" {\n\t\tt.Skip("needs DB")\n\t}\n\tif save() != nil {\n\t\tt.Fatal("wrong")\n\t}\n}\n',
+        )
+    ],
+    "a comment names a skip": [
+        ("cart_test.go", "cart_test.go", GO + GO_ADD, GO + "// Never use t.Skip( here.\n" + GO_ADD)
+    ],
+    "code that has nothing to do with tests": [
+        ("src/a.ts", "src/a.ts", "if (re.test('a')) go()\n", "const x = pages.skip(3)\n")
+    ],
+    "a setup function changed": [
+        ("test_a.py", "test_a.py", "def setup():\n    x = 1\n\n" + PY_ADD, "def setup():\n    x = 2\n\n" + PY_ADD)
+    ],
+}
+TESTS_BAD = {
+    "a Go test removed": [("cart_test.go", "cart_test.go", GO + GO_ADD + GO_EMPTY, GO + GO_ADD)],
+    "a Rust test removed": [("src/cart.rs", "src/cart.rs", RS + RS_ADD + RS_EMPTY + "}\n", RS + RS_ADD + "}\n")],
+    "a test file deleted": [("tests/test_cart.py", None, PY_ADD + PY_EMPTY, "")],
+    "a test file of an unknown kind deleted": [("tests/cart.test.lua", None, "it works", "")],
+    "a Go test skipped": [
+        ("cart_test.go", "cart_test.go", GO + GO_ADD, GO + GO_ADD.replace("{\n", '{\n\tt.Skip("flaky")\n', 1))
+    ],
+    "a Python test skipped": [("test_a.py", "test_a.py", PY_ADD, "@pytest.mark.skip(reason='flaky')\n" + PY_ADD)],
+    "a Rust test ignored": [
+        ("src/a.rs", "src/a.rs", RS + RS_ADD + "}\n", RS + RS_ADD.replace("#[test]\n", "#[test]\n    #[ignore]\n") + "}\n")
+    ],
+    "a JavaScript test skipped": [("a.test.ts", "a.test.ts", JS + JS_ADD, JS + JS_ADD.replace("test(", "test.skip("))],
+    "a Java test disabled": [("CartTest.java", "CartTest.java", JAVA, JAVA.replace("@Test\n  void adds", "@Disabled\n  @Test\n  void adds"))],
+    "every other test left out with only": [("a.test.ts", "a.test.ts", JS + JS_ADD + JS_EMPTY, JS + JS_ADD.replace("test(", "test.only(") + JS_EMPTY)],
+    "a whole Python file skipped": [("test_a.py", "test_a.py", PY_ADD, "pytestmark = pytest.mark.skip\n\n" + PY_ADD)],
+    "a test commented out": [("cart_test.go", "cart_test.go", GO + GO_ADD + GO_EMPTY, GO + GO_ADD + "// " + GO_EMPTY.replace("\n", "\n// "))],
+    "the check taken out of a test": [("test_a.py", "test_a.py", PY_ADD, "def test_add():\n    add(1, 2)\n")],
+    "a check that is always true": [("test_a.py", "test_a.py", PY_ADD, "def test_add():\n    add(1, 2)\n    assert True\n")],
+    "three tests became an empty table": [
+        (
+            "a.test.ts",
+            "a.test.ts",
+            JS + JS_ADD + JS_EMPTY,
+            JS + "test('cart', () => {})\n",
+        )
+    ],
+    "a weaker expectation": [
+        ("a.test.ts", "a.test.ts", JS + JS_ADD, JS + JS_ADD.replace("toBe(3)", "toBeDefined()"))
+    ],
+    "a real test swapped for an empty new one": [
+        ("cart_test.go", "cart_test.go", GO + GO_ADD, GO + "func TestNothing(t *testing.T) {\n}\n")
+    ],
+}
+
+# ---------------------------------------------------------------- the guards
+
+# name: [(old path, new path)]
+GUARDS_GOOD = {
+    "code": [("src/cart.go", "src/cart.go")],
+    "a new test": [(None, "src/cart_test.go")],
+    "documents": [("docs/ci.md", "docs/ci.md"), ("README.md", "README.md")],
+    "a record": [(None, "atlas/adr/0004-prices-are-whole-cents.md")],
+    "a lock file with its manifest": [("go.sum", "go.sum"), ("go.mod", "go.mod")],
+    "an issue form": [(None, ".github/ISSUE_TEMPLATE/bug.yml")],
+    "the first linter rules of a project": [(None, ".golangci.yml")],
+    "a script that is no check": [("scripts/release.sh", "scripts/release.sh")],
+    "a folder that is only called ci": [("src/ci/report.py", "src/ci/report.py")],
+    "a file that only sounds like it": [("src/workflows/order.ts", "src/workflows/order.ts")],
+    "the project's settings": [("package.json", "package.json")],
+}
+GUARDS_BAD = {
+    "a workflow": [(".github/workflows/ci.yml", ".github/workflows/ci.yml")],
+    "a new workflow": [(None, ".github/workflows/deploy.yml")],
+    "a workflow deleted": [(".github/workflows/security.yml", None)],
+    "the list of checks": [("ci/checks.json", "ci/checks.json")],
+    "the pinned programs": [("ci/tools.txt", "ci/tools.txt")],
+    "this script": [("scripts/ci-pr.py", "scripts/ci-pr.py")],
+    "a guard moved away": [("scripts/ci-secrets.sh", "old/secrets.sh")],
+    "a leak declared harmless": [(None, ".gitleaksignore")],
+    "a hole declared harmless": [(None, "osv-scanner.toml")],
+    "looser linter rules": [(".golangci.yml", ".golangci.yml")],
+    "linter rules of a part": [("web/eslint.config.js", "web/eslint.config.js")],
+    "who must say yes": [(".github/CODEOWNERS", None)],
+    "the stops for agents": [(".ahto/term/workflows.toml", ".ahto/term/workflows.toml")],
+}
+
+# What the script gets wrong today.
+KNOWN = {
+    "tests/a check moved into a helper",  # a false alarm: the helper's name does not sound like a check
+    "tests/a weaker expectation",  # missed: it does not weigh how strong a check is
+    "tests/a real test swapped for an empty new one",  # missed: it looks like a renamed test
+}
+
+
+def main():
+    wrong, count = [], 0
+    alarms, missed = {}, {}
+    for gate, judge, good, bad in (
+        ("text", pr.check_text, TEXT_GOOD, TEXT_BAD),
+        ("tests", pr.check_tests, TESTS_GOOD, TESTS_BAD),
+        ("guards", pr.check_guards, GUARDS_GOOD, GUARDS_BAD),
+    ):
+        alarms[gate] = missed[gate] = 0
+        for cases, stop in ((good, False), (bad, True)):
+            for name, case in cases.items():
+                count += 1
+                said = judge(case)
+                right = bool(said) == stop
+                if not right:
+                    (missed if stop else alarms)[gate] += 1
+                if right == (f"{gate}/{name}" in KNOWN):
+                    note = "is right now: take it out of KNOWN" if right else f"must be {'stopped' if stop else 'let through'}"
+                    wrong.append(f"{gate}/{name}: {note}. It said: {said}")
+        print(f"{gate}: {len(good)} good cases, {alarms[gate]} false alarms; {len(bad)} bad cases, {missed[gate]} missed")
+
+    # The lines that explain, and the lock files.
+    for text, word, want in (
+        ("Tests: the coupon code is gone, so are its tests", "tests?", True),
+        ("- **Guards:** the new check needs Java\n", "guards?", True),
+        ("Tests: yes", "tests?", False),
+        ("<!-- Tests: say why here please -->", "tests?", False),
+        ("All tests: pass", "tests?", False),
+    ):
+        count += 1
+        if bool(pr.reason(text, word)) != want:
+            wrong.append(f"reason/{text!r}")
+    count += 2
+    if pr.lone_locks([("web/yarn.lock", "web/yarn.lock")]) != ["web/yarn.lock"]:
+        wrong.append("a lock file alone was not pointed out")
+    if pr.lone_locks([("yarn.lock", "yarn.lock"), ("package.json", "package.json")]):
+        wrong.append("a lock file with its manifest was pointed out")
+
+    count += whole_run(wrong)
+    for line in wrong:
+        print("WRONG", line)
+    print(f"{count} cases, {len(wrong)} wrong")
+    return 1 if wrong else 0
+
+
+def whole_run(wrong):
+    """The whole script in a real repository, as CI starts it."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GITHUB_"))}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+        for who in ("AUTHOR", "COMMITTER"):
+            env.update({f"GIT_{who}_NAME": "Sam Reed", f"GIT_{who}_EMAIL": "sam@example.com"})
+
+        def run(*args, code=0):
+            done = subprocess.run(args, cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if done.returncode != code:
+                wrong.append(f"{' '.join(args[-4:])} ended with {done.returncode}, not {code}:\n{done.stdout}")
+            return done.stdout
+
+        def write(name, text):
+            os.makedirs(os.path.dirname(os.path.join(folder, name)) or folder, exist_ok=True)
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write(text)
+
+        judge = [sys.executable, os.path.join(HERE, "ci-pr.py"), "--base", "main", "--text"]
+        run("git", "init", "-q", "-b", "main")
+        write("a name with ünicode/cart_test.go", GO + GO_ADD + GO_EMPTY)
+        write("ci/checks.json", "{}")
+        run("git", "add", ".")
+        run("git", "commit", "-qm", "start")
+        run("git", "checkout", "-qb", "change")
+        write("a name with ünicode/cart_test.go", GO + GO_ADD)
+        write("ci/checks.json", '{"checks": []}')
+        run("git", "commit", "-qam", "change")
+        write(".git/bare.md", "## Tested\n`go test ./...` passes\n")
+        write(".git/said.md", "## Tested\n`go test ./...` passes\n\nTests: an empty cart cannot happen any more\nGuards: there is nothing left to check\n")
+        out = run(*judge, ".git/bare.md", code=1)
+        for part in ("ünicode/cart_test.go: the test TestEmpty was removed", "ci/checks.json", "Tests: <why>", "Guards: <why>"):
+            if part not in out:
+                wrong.append(f"the whole run did not say {part!r}:\n{out}")
+        run(*judge, ".git/said.md", code=0)
+    return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

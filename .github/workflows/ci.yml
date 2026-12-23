@@ -1,0 +1,113 @@
+# Runs the checks of ci/checks.json on every pull request and on every push to main.
+# What passed on the same files before does not run again. docs/ci.md explains all of it.
+#
+# Make "gate" the only required check. It is red when any job it waits for is not green.
+#
+# Arrangement after ahto's own CI (github.com/inorbithr/ahto, Apache 2.0).
+# Every action is pinned to a commit, because a tag can be moved to other code later.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # "edited" is here because the pull request's text is checked too. An edit starts all
+    # jobs again: a gate that skipped the checks then would turn green without them.
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request stops the older run. On main every commit is checked.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the search for keys reads every commit of the change
+          persist-credentials: false
+
+      # The store of passes: one small file for each check that passed.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/ahto-check
+          key: ahto-check-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ahto-check-
+
+      - name: Plan
+        id: plan
+        run: scripts/ci-tool.sh ahto check plan
+
+      # A language is set up only when a check that will run "needs" it in ci/checks.json.
+      - if: steps.plan.outputs.need_go == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - if: steps.plan.outputs.need_node == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - if: steps.plan.outputs.need_node == 'true'
+        run: npm ci
+      - if: steps.plan.outputs.need_python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - if: steps.plan.outputs.need_python == 'true' && hashFiles('requirements.txt') != ''
+        run: python3 -m pip install -r requirements.txt
+      # The runner has rustup. This installs what rust-toolchain.toml names, if there is one.
+      - if: steps.plan.outputs.need_rust == 'true'
+        run: rustup show
+
+      - name: Run
+        env:
+          BEFORE: ${{ github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          # What the change is compared with. A pull request is checked out as its merge
+          # with the newest main, so the first parent is main.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then BEFORE=$(git rev-parse HEAD^1); fi
+          CI_BASE=$BEFORE scripts/ci-tool.sh ahto check run
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: .cache/ahto-check
+          key: ahto-check-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # What a program can see about the pull request itself: its text, its tests, its guards.
+  pull-request:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # main's copy of the script judges, so that a pull request cannot soften its own judge.
+      # The text is read from the event's file and never becomes part of a command.
+      - run: |
+          git show HEAD^1:scripts/ci-pr.py >"$RUNNER_TEMP/ci-pr.py" || cp scripts/ci-pr.py "$RUNNER_TEMP/ci-pr.py"
+          python3 -I "$RUNNER_TEMP/ci-pr.py" --base HEAD^1 --event "$GITHUB_EVENT_PATH"
+
+  gate:
+    needs: [checks, pull-request]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          CHECKS: ${{ needs.checks.result }}
+          PULL_REQUEST: ${{ needs.pull-request.result }}
+        run: |
+          echo "checks: $CHECKS, pull-request: $PULL_REQUEST"
+          [ "$CHECKS" = success ] || exit 1
+          # Only a run that is not for a pull request may skip that job.
+          [ "$PULL_REQUEST" = success ] || { [ "$PULL_REQUEST" = skipped ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; }
