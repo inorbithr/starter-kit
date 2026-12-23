@@ -1,0 +1,14 @@
+name = "push-check"
+description = "Reads a git diff before it is pushed. Finds keys and tokens by their shape, private keys, files that hold secrets, folders that a tool makes, open merge conflicts and lines left over from debugging. Says where each one is. It reads a file of the project only when the diff hides something in it."
+version = "0.1.0"
+input_schema = '''
+{
+  "type": "object",
+  "properties": { "diff": { "type": "string", "description": "What git diff prints", "maxLength": 1000000 } },
+  "required": ["diff"],
+  "additionalProperties": false
+}
+'''
+
+[permissions]
+read = ["**"]

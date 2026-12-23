@@ -1,0 +1,11 @@
+name = "test-guard"
+description = "Reads a git diff and says whether it makes the tests weaker: a test that is skipped or gone, a check that was taken out or is always true, a step of CI that may fail now."
+version = "0.1.0"
+input_schema = '''
+{
+  "type": "object",
+  "properties": { "diff": { "type": "string", "description": "What git diff prints", "maxLength": 1000000 } },
+  "required": ["diff"],
+  "additionalProperties": false
+}
+'''

@@ -1,0 +1,10 @@
+[package]
+name = "tool"
+description = "What every tool of the kit shares: how Ahto Term calls it, and how a git diff is read"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true

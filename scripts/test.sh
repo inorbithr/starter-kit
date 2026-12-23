@@ -95,6 +95,25 @@ if (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"; then ok; else no
 same "a file that is there stays" "$(cat "$work/mine/AGENTS.md")" mine
 if "$work/mine/scripts/check-atlas.sh" > "$work/out"; then ok; else no "the copy passes its own check" "$(cat "$work/out")"; fi
 if (cd "$kit" && scripts/add-to.sh "$work") > /dev/null; then no "a folder that is no repository"; else ok; fi
+(cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"
+case "$(cat "$work/out")" in *"0 copied, "*) ok ;; *) no "a second run copies nothing" "$(cat "$work/out")" ;; esac
+
+# run-tool.mjs, when Node is there
+if command -v node > /dev/null; then
+  tool() { node "$work/mine/scripts/run-tool.mjs" "$@" 2>&1; echo "ends with $?"; }
+  case "$(tool undo-check command='git status')" in *'"ok": true'*"ends with 0") ok ;; *) no "a command that is fine" "$(tool undo-check command='git status')" ;; esac
+  case "$(tool undo-check command='git reset --hard')" in *'"ok": false'*"ends with 1") ok ;; *) no "one that is not" "" ;; esac
+  case "$(tool nothing)" in *"There is no tool nothing"*"ends with 2") ok ;; *) no "a tool that is not there" "$(tool nothing)" ;; esac
+  push="diff --git a/a.py b/a.py
+--- a/a.py
++++ b/a.py
+@@ -1 +1,2 @@
+ x = 1
++breakpoint()"
+  case "$(tool push-check diff="$push")" in *"a.py:2 still has breakpoint() from debugging"*"ends with 1") ok ;; *) no "a breakpoint" "$(tool push-check diff="$push")" ;; esac
+  printf 'allow = ["*.py"]\n' > "$work/mine/.ahto/push-check.toml"
+  case "$(tool push-check diff="$push")" in *'"ok": true'*"ends with 0") ok ;; *) no "the project's own rules" "$(tool push-check diff="$push")" ;; esac
+fi
 
 echo "scripts: $passed passed, $failed failed"
 [ "$failed" = 0 ]

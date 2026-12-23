@@ -1,4 +1,4 @@
-# Rules that hold when nobody is looking. What a rule reads is the command: a push
+# Rules that hold when nobody is looking. What a rule reads is the command: a push or a deletion
 # inside a script that the command starts is not seen.
 
 # Only stops, so it works before the project is approved.
@@ -15,7 +15,22 @@ on = "request.before"
 when = 'secret == token or secret == card or secret == iban or secret == password'
 mask = true
 
-# Acts, so it waits until the project is approved.
+# The rules below ask a person or use a tool, so the project must be approved once.
+
+# Reads what a push carries. A key or a private file stops it, a weaker test is a question. Term can
+# only read one branch at a time, and not one that the same line changes first: then the agent is
+# told to push by itself.
+[[workflow]]
+name = "Look at what a push carries"
+on = "tool.before"
+when = 'tool == Bash and (push ~ "branch" or push ~ "default")'
+steps = [
+  { tool = "push-check", input = { diff = "{diff}" }, as = "check", timeout = "5s" },
+  { stop = "Not pushed: {check.reason}.", if = "check.ok == false" },
+  { tool = "test-guard", input = { diff = "{diff}" }, as = "tests", timeout = "5s" },
+  { ask = "Push with weaker tests? {tests.reason}.", timeout = "5m", on_timeout = "deny", if = "tests.ok == false" },
+]
+
 [[workflow]]
 name = "Ask before a risky push"
 on = "tool.before"
@@ -24,4 +39,24 @@ steps = [
   { ask = "Push to main?", timeout = "5m", on_timeout = "deny", if = 'push ~ "default"' },
   { ask = "Push this? It deletes something, sends everything, or Ahto Term cannot tell what it sends.", timeout = "5m", on_timeout = "deny", if = 'not push ~ "default"' },
   { note = "push: {answer} at {time}", if = "continued" },
+]
+
+# The words only choose which commands undo-check reads; it then decides. It is two rules because a
+# condition holds 400 characters. A test in wasm/undo-check holds the words and the tool together.
+[[workflow]]
+name = "Ask before work or files are gone"
+on = "tool.before"
+when = 'tool == Bash and (command ~ "rm " or command ~ "reset" or command ~ "clean" or command ~ "checkout" or command ~ "restore" or command ~ "stash" or command ~ "worktree" or command ~ "reflog" or command ~ "filter-" or command ~ "delete" or command ~ "truncate" or command ~ "shred" or command ~ "of=/dev" or command ~ "mkfs" or command ~ "diskutil")'
+steps = [
+  { tool = "undo-check", input = { command = "{command}" }, as = "undo", timeout = "5s" },
+  { ask = "Run this? {undo.reason}.", timeout = "5m", on_timeout = "deny", if = "undo.ok == false" },
+]
+
+[[workflow]]
+name = "Ask before data or a service is gone"
+on = "tool.before"
+when = 'tool == Bash and (command ~ "drop" or command ~ "destroy" or command ~ "uninstall" or command ~ "unpublish" or command ~ "yank" or command ~ "prune" or command ~ "down " or command ~ "flush" or command ~ "wipe" or command ~ "fresh" or command ~ "terminate" or command ~ "data-loss" or command ~ "schema:load")'
+steps = [
+  { tool = "undo-check", input = { command = "{command}" }, as = "undo", timeout = "5s" },
+  { ask = "Run this? {undo.reason}.", timeout = "5m", on_timeout = "deny", if = "undo.ok == false" },
 ]

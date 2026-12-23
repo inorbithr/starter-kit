@@ -10,3 +10,6 @@
 *.key
 
 .DS_Store
+
+# What Rust builds
+target/

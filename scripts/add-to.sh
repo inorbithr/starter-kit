@@ -8,18 +8,22 @@ cd "$(dirname "$0")/.." || exit 1
 [ -e "$to/.git" ] || { echo "$to is not the top folder of a git repository. Run 'git init' there first."; exit 2; }
 copied=0
 kept=0
-# What git knows, without the kit's own README and license.
-git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/new-record.sh | {
-  while IFS= read -r f; do
-    if [ -e "$to/$f" ] || [ -L "$to/$f" ]; then
-      echo "kept    $f (yours)"
-      kept=$((kept + 1))
-    else
-      mkdir -p "$to/$(dirname "$f")" && cp "$f" "$to/$f" || exit 1
-      echo "copied  $f"
-      copied=$((copied + 1))
-    fi
-  done
+# add <file in the kit> [its name in the project]
+add() {
+  into=${2:-$1}
+  if [ -e "$to/$into" ] || [ -L "$to/$into" ]; then
+    echo "kept    $into (yours)"
+    kept=$((kept + 1))
+  else
+    mkdir -p "$to/$(dirname "$into")" && cp "$1" "$to/$into" || exit 1
+    echo "copied  $into"
+    copied=$((copied + 1))
+  fi
+}
+# What git knows, without what is about the kit itself: its README, license, docs and examples.
+git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh \
+  scripts/new-record.sh scripts/run-tool.mjs | {
+  while IFS= read -r f; do add "$f"; done
   echo
   echo "$copied copied, $kept left alone."
 } || exit 1

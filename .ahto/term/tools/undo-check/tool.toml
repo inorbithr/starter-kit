@@ -1,0 +1,11 @@
+name = "undo-check"
+description = "Reads one shell command and says whether it destroys something that nobody can bring back: work that is not committed, folders outside the project, a database, a part of a cloud account."
+version = "0.1.0"
+input_schema = '''
+{
+  "type": "object",
+  "properties": { "command": { "type": "string", "description": "The command line", "maxLength": 200000 } },
+  "required": ["command"],
+  "additionalProperties": false
+}
+'''
