@@ -1,0 +1,39 @@
+# Troubleshooting
+
+Only messages that we met ourselves, with what helped. Add yours the same way: the exact words, what they mean, what to do.
+
+## Copying and checking
+
+**`... is not the top folder of a git repository. Run 'git init' there first.`** The kit goes into the top folder, where `.git` is. Give `add-to.sh` that folder.
+
+**`"Decision" is empty`**, from `check-atlas.sh`. A record that is not a draft may have no gaps. Write the section, or set `status: draft` until you can.
+
+**`the link getting-started.md leads nowhere`**, from `check-docs.sh`. The page was renamed or never written. Links are relative to the page that they stand in.
+
+**`The specs are checked with Java 11 or newer, and it is not here.`** Only `spec-check.sh` needs Java, and only when a project has specs.
+
+## ahto
+
+**`Failed to connect`** next to `ahto` in `claude mcp list`. Nothing answers at the address in `.mcp.json`. Start it with `ahto serve --background`, or set `AHTO_MCP_URL` when it runs somewhere else. Each session looks once, at its start: open a new one.
+
+**`this write needs the gateway's write token in the Ahto-Write header`** An agent may read tasks and not write them, because the token is missing. See [the same for an agent](tasks.md#the-same-for-an-agent).
+
+**ahto knows an older version of a function.** It answers from commits, not from files that you have just changed. While `ahto serve` runs, it looks for new commits every five minutes, or as often as you said with `ahto crawl . --sync-every 1m`.
+
+**`ahto: lake: another ahto process is writing this lake`** `ahto serve` is running, and only one of them can write. You do not need the crawl: the server takes new commits by itself. For another repository, stop it with `ahto serve --stop`, crawl, and start it again.
+
+**`ahto: evidence: done needs evidence or a pr`** That is a rule and no fault: say what shows that the task is done, with `--evidence`.
+
+## Ahto Term
+
+**`... its workflow could not finish (the tool “push-check” waits for your approval; nothing runs before you approve it), so it was refused`** Tools are approved one by one, also in a project that you have approved. Press **Approve** in the notification, or open **File > Manage Tools**. The agent can then try again.
+
+**`... its workflow could not finish (Term cannot tell what this push sends: “git commit -m x” in the same line may change the branch before it is pushed ...)`** The rule reads what a push carries, and a line that commits and pushes at once changes that. The agent has to commit first and push in a line by itself. The message ends with "Ask for it again when Ahto Term is back", which is misleading here: asking again does not help, splitting the line does.
+
+**`... “--tags” sends more than one branch or tag, and one check reads one`** Push the branch and the tags in two commands.
+
+**A push is refused because its diff is larger than 900 KB.** That is the most that a tool is given. Often a generated file is the reason. If the push is right, push it yourself in a shell of your own: rules only stand before agents.
+
+**The rule for `git push origin "$BRANCH"` asks every time.** The rule sees the command and not what the variable holds. Write the branch's name. The same goes for `git push origin "$BRANCH" -f`: with the `-f` at the end it asks and does not stop.
+
+**A forced push came through.** A rule reads the command. It does not see what a script does inside. Protect the branch on your git host too: that is the wall, the rule is the reminder.

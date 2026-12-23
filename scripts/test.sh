@@ -95,8 +95,21 @@ if (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"; then ok; else no
 same "a file that is there stays" "$(cat "$work/mine/AGENTS.md")" mine
 if "$work/mine/scripts/check-atlas.sh" > "$work/out"; then ok; else no "the copy passes its own check" "$(cat "$work/out")"; fi
 if (cd "$kit" && scripts/add-to.sh "$work") > /dev/null; then no "a folder that is no repository"; else ok; fi
+same "a start for docs" "$(sed -n 1p "$work/mine/docs/README.md")" "# Docs"
 (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"
 case "$(cat "$work/out")" in *"0 copied, "*) ok ;; *) no "a second run copies nothing" "$(cat "$work/out")" ;; esac
+
+# check-docs.sh
+page() { mkdir -p "$work/mine/docs" && cat > "$work/mine/docs/$1"; }
+docs() { "$work/mine/scripts/check-docs.sh" 2>&1; }
+finds() { case "$(docs)" in *"$2"*) ok ;; *) no "$1" "$(docs)" ;; esac; }
+finds "the start for docs" "pages checked: 1, all good"
+printf '# Docs\n\n[Start](start.md) and [back](start.md#the-way-back)\n' | page README.md
+# shellcheck disable=SC2016 # the backticks are Markdown's
+printf '# Start\n\n## The way back\n\n```\n[code](is-no-link.md)\n```\n' | page start.md; finds "two good pages" "pages checked: 2, all good"
+printf '# Lost\n' | page lost.md; finds "a page that nobody finds" "docs/lost.md: no page that starts at"; rm "$work/mine/docs/lost.md"
+printf '# Start\n\n[gone](gone.md)\n' | page start.md; finds "a dead link" "docs/start.md:3: the link gone.md leads nowhere"
+finds "a heading that is gone" "docs/README.md:3: there is no heading #the-way-back in docs/start.md"
 
 # run-tool.mjs, when Node is there
 if command -v node > /dev/null; then

@@ -22,7 +22,7 @@ cd starter-kit
 scripts/add-to.sh ~/code/my-project
 ```
 
-It never writes over a file of yours. Then open `AGENTS.md` in your project and write down how it is built and tested. That is all: start your agent.
+It never writes over a file of yours. Then open `AGENTS.md` in your project and write down how it is built and tested. That is all: start your agent. [Getting started](docs/getting-started.md) goes on from there.
 
 ## A page that every agent reads
 
@@ -36,17 +36,19 @@ Code shows what was done. [`atlas/`](atlas/README.md) says why, so that nobody u
 scripts/new-record.sh adr "How we sign in"
 ```
 
-There are four kinds: what is wanted, how it could be built, what was decided, what was measured. See [a good one of each](examples/breadbox/README.md). A script checks that no part is missing.
+There are four kinds: what is wanted, how it could be built, what was decided, what was measured. See [a good one of each](examples/breadbox/README.md). A script checks that no part is missing. For the few things where the order of steps matters, there are [specs](docs/specs.md) that a program tries to break.
 
 ## Rules that hold when nobody looks
 
-"Never force push" in a prompt is a wish. In [`workflows.toml`](.ahto/term/workflows.toml) it is a stop, from the first minute. A push to main asks you first, once you have approved the project. What a script does inside is not seen: a rule reads the command, not the script.
+"Never force push" in a prompt is a wish. In [`workflows.toml`](.ahto/term/workflows.toml) it is a stop, from the first minute. A push to main asks you first, once you have approved the project. A rule reads the command, so what a script does inside is not seen.
+
+Three [small tools](docs/tools.md) look closer. One finds the key or the breakpoint in a push. One asks when tests got weaker. One asks before work, files or data are gone for good.
 
 The same folder brings [tabs and skills](.ahto/README.md) to everybody who opens the project.
 
 ## Answers instead of searching
 
-[`.mcp.json`](.mcp.json) connects agents to [ahto](https://github.com/inorbithr/ahto) on your own machine. Who calls this function, which tests cover it, why is it like this: one question, not twenty searches.
+[`.mcp.json`](.mcp.json) connects agents to [ahto](https://github.com/inorbithr/ahto) on your own machine. Who calls this function, which tests cover it, why is it like this: one question, not twenty searches. It keeps [tasks](docs/tasks.md) too, so that an agent knows what comes next and when it is done.
 
 <!-- CI: its two sentences go here -->
 
@@ -54,10 +56,10 @@ The same folder brings [tabs and skills](.ahto/README.md) to everybody who opens
 
 | Part | Works with |
 |---|---|
-| `AGENTS.md`, `atlas/` | Any agent, any editor |
+| `AGENTS.md`, `atlas/`, `docs/` | Any agent, any editor |
 | `.mcp.json` | [ahto](https://ahto.dev), open source |
-| `.ahto/` | Ahto Term, in private preview. Without it, these files do nothing |
+| `.ahto/` | Ahto Term, in private preview. Without it, only the [tools](docs/tools.md#without-ahto-term) are of use |
 
-Each part works without the others. Delete what you do not want.
+Each part works without the others. Delete what you do not want. All pages are in [docs/](docs/README.md).
 
 [Apache 2.0](LICENSE). Early days: things will still move.

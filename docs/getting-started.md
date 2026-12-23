@@ -1,0 +1,99 @@
+# Getting started
+
+From nothing to an agent that works by your rules. The first part takes a few minutes and needs only git. The other two add something, and each works without the other.
+
+## 1. Copy the kit
+
+```sh
+git clone https://github.com/inorbithr/starter-kit.git
+cd starter-kit
+scripts/add-to.sh ~/code/my-project
+```
+
+It lists each file and ends like this:
+
+```
+41 copied, 0 left alone.
+Add this line to your .gitignore: .ahto/term/local/
+Next: write your build and test commands into AGENTS.md.
+```
+
+A file that you already have is never written over: it says `kept` and goes on. So you can run it again after the kit has changed, and get only what is new.
+
+In your project, do three things:
+
+1. Open `AGENTS.md` and fill in the three lines under "The project". An agent that knows the test command uses it.
+2. Add `.ahto/term/local/` to `.gitignore`. That folder is for your own changes.
+3. Commit. Everybody who clones the project now has the same start.
+
+Check that all is in place:
+
+```sh
+scripts/check-atlas.sh
+```
+
+```
+atlas: records checked: 1, all good
+```
+
+That one record says why decisions live beside the code. Your first own one is one command away:
+
+```sh
+scripts/new-record.sh adr "How we sign in"
+```
+
+Now start your agent in the project and ask it something small. It reads `AGENTS.md` first.
+
+## 2. Add ahto, for answers
+
+[ahto](https://ahto.dev) reads the history of your repository and answers questions about it, on your own machine.
+
+```sh
+curl -fsSL https://ahto.dev/install.sh | sh
+ahto crawl . --sync-every 1m
+ahto serve --background
+```
+
+`crawl` reads your commits once, and the last line of its output says `published`. `serve` answers agents at `127.0.0.1:8080`, where the kit's `.mcp.json` looks for it. While it runs it also looks for new commits, here every minute. Try one question by hand:
+
+```sh
+ahto function call explain_symbol name=total
+```
+
+```
+section     path          line  name        detail                                             matched
+definition  shop.py       1     total       function (prices) (2 lines)
+caller      shop.py       6     receipt     same_file call
+callee      shop.py       2     sum         predeclared, 1 call(s)
+history     shop.py       1     Grace Hill  added in 4c6fff3b7d21 at 2026-12-23: Add the shop
+owner                           Grace Hill  1 change(s), last 2026-12-23
+co_change   test_shop.py                    1 of 1 commits that changed it
+```
+
+Claude Code finds `.mcp.json` by itself and asks once whether you trust it. For Codex, Gemini CLI, Cursor, VS Code and others, `ahto setup` adds ahto to their own settings. Look first with `ahto setup --dry-run`.
+
+If ahto listens at another address, set it in your shell: `export AHTO_MCP_URL="http://127.0.0.1:9090/mcp?tools=core+task"`. How to give agents work is on the page about [tasks](tasks.md).
+
+## 3. Open it in Ahto Term, for rules that hold
+
+Ahto Term is in private preview. Without it, skip this part: the rest works as it is, and [the tools run in a git hook too](tools.md#without-ahto-term).
+
+1. Open a tab in the project. A quiet bar says what it brings. Two rules work already: a forced push is stopped, and secrets are hidden before a request goes to a model.
+2. Press **Review**. Each item shows its exact command or condition. Tick **Trust this project** if it is your own, and press **Approve**.
+3. Tools are approved by themselves, because each one says what it may read. A notification asks for each tool that waits. In a project that you trust, only `push-check` asks, because it reads files.
+
+Until you approve a tool, a command that needs it is refused, and the message names the tool.
+
+Now ask the agent to run `git push --force`. It gets this answer, and nothing is pushed:
+
+```
+Force push is off in this project. Push a new commit instead.
+```
+
+A push to main asks you first, with **Deny** and **Continue once**. When nobody answers for five minutes, it is refused.
+
+## What next
+
+- [How it fits together](how-it-fits.md): what each part is for, and how to leave one out.
+- [Tools](tools.md): what is looked at before a push, and how to add your own check.
+- When something does not work: [Troubleshooting](troubleshooting.md).

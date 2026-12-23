@@ -27,6 +27,8 @@ ahto answers from commits. Read a file you have just changed from disk.
 - The tests pass, and you have seen them pass.
 - `scripts/check-atlas.sh` passes.
 - A decision that somebody could undo by mistake has a record in `atlas/`.
+- A change that a user notices changes its page in `docs/` in the same pull request.
+- A change to a protocol that has a spec in `atlas/specs/` changes the spec too, and `scripts/spec-check.sh` passes.
 
 ## Never
 

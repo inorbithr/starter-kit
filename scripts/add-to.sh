@@ -21,9 +21,11 @@ add() {
   fi
 }
 # What git knows, without what is about the kit itself: its README, license, docs and examples.
-git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh \
+git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/check-docs.sh \
   scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh | {
   while IFS= read -r f; do add "$f"; done
+  # A project that has docs keeps its own way in.
+  [ -d "$to/docs" ] || add atlas/templates/docs.md docs/README.md
   echo
   echo "$copied copied, $kept left alone."
 } || exit 1
