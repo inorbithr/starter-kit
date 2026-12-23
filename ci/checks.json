@@ -1,6 +1,6 @@
 {
   "groups": {
-    "code": [".", ":(exclude)docs", ":(exclude)atlas", ":(exclude).ahto", ":(exclude).github", ":(exclude,glob)*.md"],
+    "code": [".", ":(exclude)docs", ":(exclude)atlas", ":(exclude).ahto", ":(exclude,glob)*.md"],
     "locks": [
       ":(glob)**/go.mod", ":(glob)**/go.sum", ":(glob)**/Cargo.lock", ":(glob)**/package-lock.json",
       ":(glob)**/npm-shrinkwrap.json", ":(glob)**/yarn.lock", ":(glob)**/pnpm-lock.yaml", ":(glob)**/bun.lock",
