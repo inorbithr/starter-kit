@@ -128,7 +128,7 @@ Four things that we learned the hard way:
 - **Ask, before you stop.** A question costs a click when it is wrong. A stop costs a person's trust in the rule.
 - **Quiet beats clever.** push-check does not look for `password = "..."`. Too many examples and tests look just like it.
 - **Loops cost more than they look.** A call has 500 million units of work, and the whole body of a loop counts each time round. The first version of push-check gave up at 900 KB of diff. Moving the rare branches into functions of their own made it fit.
-- **The build says the same on every machine.** The compiler is pinned, another one is refused, and no path goes into the module, so `wasm/build.sh --check` can prove that the committed file comes from this source.
+- **The same compiler is not enough for the same bytes.** On Linux with an x86_64 processor, `wasm/build.sh --check` proves that the committed files come from this source, and CI runs it. The compiler is pinned, another one is refused, and no path goes into a module. On a Mac the same source gives the same functions in another order, so build there to try, and on Linux to commit to this kit.
 
 ## Which language?
 

@@ -1,4 +1,4 @@
-# One compiler for everybody, so that the same source gives the same tool.wasm.
+# One compiler for everybody, because another one makes another tool.wasm.
 [toolchain]
 channel = "1.99.1"
 targets = ["wasm32-unknown-unknown"]

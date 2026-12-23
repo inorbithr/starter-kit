@@ -4,7 +4,8 @@
 #   wasm/build.sh --check   build them somewhere else, and compare with what is committed
 #
 # It needs rustup (https://rustup.rs), which reads rust-toolchain.toml and fetches that compiler.
-# The same source gives the same bytes on every machine: the compiler and the packages are pinned,
+# The same source gives the same bytes on every Linux with an x86_64 processor, and there the committed
+# modules are built. On a Mac the same functions come out in another order. The compiler and packages are pinned,
 # and no path of the machine goes into a module.
 cd "$(dirname "$0")" || exit 1
 check=
@@ -13,6 +14,7 @@ command -v cargo >/dev/null || { echo "Building the tools needs Rust: https://ru
 
 # Another compiler makes other bytes, so what the shell asks for does not count here.
 unset RUSTUP_TOOLCHAIN
+here_is=$(uname -s -m)
 want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 case "$(rustc --version)" in
   "rustc $want "*) ;;
@@ -42,9 +44,14 @@ for source in */src/lib.rs; do
     cat "$built" > "$to" && echo "$name: $size bytes"
   elif cmp -s "$built" "$to"; then
     echo "$name: $size bytes, the same as the committed one"
+  elif [ "$here_is" != "Linux x86_64" ]; then
+    echo "$name: other bytes than the committed ones. On $here_is this says nothing: CI compares on Linux."
+    bad=2
   else
     echo "$name: tool.wasm is not what this source builds. Run wasm/build.sh and commit it."
     bad=1
   fi
 done
+[ -n "$check" ] || [ "$here_is" = "Linux x86_64" ] ||
+  echo "For a pull request to the kit, build them on Linux with x86_64: CI compares the bytes there."
 exit $bad
