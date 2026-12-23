@@ -110,9 +110,10 @@ Things you may need to change:
 | cobra | Go | 27 | 0 | 0 |
 | gin | Go | 28 | 14 | 0 |
 | flask | Python | 25 | 24 | 17 |
-| bytes (23 of 30 tries) | Rust | 13 | 12 | 6 |
+| bytes | Rust | 18 | 16 | 6 |
+| ufo | TypeScript | 38 | 24 | 18 |
 
-TypeScript was not measured enough to say. Java, C# and C++ tests are only listed by the command, not run.
+Java, C# and C++ tests are only listed by the command, not run.
 
 Some answers said `no tests reach this change` and ended with success while tests failed. So the kit runs all your tests. What it saves is the checks whose files did not change.
 
