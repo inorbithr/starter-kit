@@ -1,0 +1,29 @@
+# Once a day: every known hole in the dependencies and every key in the whole history.
+# ci.yml asks "did this change make it worse?". This one asks "is anything wrong at all?",
+# because a hole is often found long after the code was merged.
+# It is not a required check. GitHub mails you when it fails.
+name: security
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history
+          persist-credentials: false
+      # No store of passes here, and no CI_BASE: everything is looked at again.
+      - run: scripts/ci-tool.sh ahto check run secrets dependencies workflows
