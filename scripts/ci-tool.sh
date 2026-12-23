@@ -21,7 +21,16 @@ url=${line#* }
 
 cache=$root/.cache
 bin=$cache/ci-tools/$name-$sum/$name
-if [ ! -x "$bin" ]; then
+# The sum in ci/tools.txt is of the download. What came out of it has its own sum beside it, so a
+# file that changed afterwards is not run. Somebody who can write both is not stopped by this.
+sum_of() {
+  if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$1"); else got=$(shasum -a 256 <"$1"); fi
+  echo "${got%% *}"
+}
+if [ -x "$bin" ] && [ -f "$bin.sha256" ]; then
+  [ "$(sum_of "$bin")" = "$(cat "$bin.sha256")" ] ||
+    { echo "$name was not run: $bin is not the file that was checked. Delete its folder and run this again." >&2; exit 2; }
+else
   mkdir -p "$cache/ci-tools"
   # The folder hides itself from git, so your .gitignore needs no line for it.
   [ -e "$cache/.gitignore" ] || echo '*' >"$cache/.gitignore"
@@ -31,8 +40,7 @@ if [ ! -x "$bin" ]; then
   echo "Getting $name from $url" >&2
   curl --proto '=https' --fail --silent --show-error --location --retry 5 --retry-delay 2 --retry-connrefused \
     --output "$tmp/download" "$url" || { echo "Could not download $name. Run it again when the network is back." >&2; exit 2; }
-  if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$tmp/download"); else got=$(shasum -a 256 <"$tmp/download"); fi
-  got=${got%% *}
+  got=$(sum_of "$tmp/download")
   [ "$got" = "$sum" ] || { echo "$name was not run: its sha256 is $got, and ci/tools.txt says $sum." >&2; exit 2; }
   mkdir "$tmp/out"
   case $url in
@@ -45,7 +53,9 @@ if [ ! -x "$bin" ]; then
   esac
   chmod 755 "$found"
   mkdir -p "$(dirname "$bin")"
+  sum_of "$found" >"$tmp/sum"
   mv -f "$found" "$bin"
+  mv -f "$tmp/sum" "$bin.sha256"
   rm -rf "$tmp"
   trap - EXIT INT TERM
 fi

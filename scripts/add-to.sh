@@ -22,11 +22,15 @@ add() {
 }
 # What git knows, without what is about the kit itself: its README, license, docs and examples.
 git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/check-docs.sh \
-  scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh .github ci 'scripts/ci-*' ':!ci/checks.json' | {
+  scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh ci 'scripts/ci-*' ':!ci/checks.json' \
+  .github/workflows/security.yml .github/PULL_REQUEST_TEMPLATE.md | {
   while IFS= read -r f; do add "$f"; done
   # The checks named kit- are about the kit itself.
   checks=$(mktemp) && grep -v '"name": "kit-' ci/checks.json > "$checks" && chmod 644 "$checks" && add "$checks" ci/checks.json
   rm -f "$checks"
+  # The rest of .github is about the kit itself. So is what stands between "# kit>" and "# <kit" here.
+  flow=$(mktemp) && sed '/# kit>/,/# <kit/d' .github/workflows/ci.yml > "$flow" && chmod 644 "$flow" && add "$flow" .github/workflows/ci.yml
+  rm -f "$flow"
   # A project that has docs keeps its own way in.
   [ -d "$to/docs" ] || add atlas/templates/docs.md docs/README.md
   echo
