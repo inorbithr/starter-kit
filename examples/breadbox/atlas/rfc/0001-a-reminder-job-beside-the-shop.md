@@ -1,0 +1,70 @@
+---
+title: "A reminder job beside the shop"
+number: 0001
+status: built
+date: 2026-03-05
+owner: "Oliver Reed"
+replaces: none
+replaced-by: none
+tasks: ["breadbox-42", "breadbox-43"]
+pulls: ["https://example.com/breadbox/pull/58"]
+---
+
+# A reminder job beside the shop
+
+Diagram: below
+
+## In short
+
+Customers forget orders, and nothing in the shop reminds them. We add one small job that runs every morning at 5:30 and sends one e-mail for each open order. It costs one new table, about 200 lines of code and one more thing that can fail before sunrise.
+
+## Problem
+
+[Fewer forgotten orders](../prd/0001-fewer-forgotten-orders.md) wants a reminder before 7:00 (M1), never twice (M2), that can be turned off (M3), and none for a cancelled order (M4). The shop's code only runs when somebody opens a page, so it can not do anything at 5:30.
+
+## Proposal
+
+```mermaid
+flowchart LR
+    timer[Timer, 5:30] --> job[Reminder job]
+    job -->|open orders for today| orders[(orders)]
+    job -->|writes a row first| sent[(reminders)]
+    job -->|then sends| mail[Mail service]
+    mail --> customer[Customer]
+    customer -->|turn off| shop[Shop]
+    shop -->|no more reminders| orders
+```
+
+1. The job reads today's orders that are open and whose customer wants reminders (M3, M4).
+2. For each one it adds a row to `reminders`. The order's number is unique there, so a second run can not add it again (M2).
+3. Only then it sends the e-mail, and writes the time into the row.
+
+If the job dies between 2 and 3, that one customer gets no reminder. We prefer that to sending it twice.
+
+## Other ways
+
+- **Send it when the order is made, for later.** The mail service can wait and send. No job at all, but a cancelled order would still get its reminder, because we can not call it back.
+- **A list on paper for the counter.** Free, and Oliver would do it. But calling 45 people before 7:00 takes longer than the baking.
+- **Change nothing.** It costs about 74 loaves a month.
+
+## Risks
+
+- **The job does not run, and nobody sees it.** It writes one line when it ends. The shop's morning page turns red when that line is missing at 6:00.
+- **Private data.** The job reads names and e-mail addresses that the shop already has. The new table holds only the order's number and a time.
+
+## Rolling out and taking back
+
+1. Create the table. The shop does not use it yet.
+2. Run the job for a week with `REMINDERS=print`: it writes what it would send, and sends nothing.
+3. Turn it on for the customers of one pickup point, for three days.
+4. Turn it on for all.
+
+The way back: set `REMINDERS=off`. It works from the next morning, and no data has to be changed. An e-mail that is sent can not be taken back.
+
+## How it is tested
+
+The four tests named in the PRD, and one that ends the job between step 2 and 3 and runs it again.
+
+## Not proven
+
+- That 5:30 is early enough on a day with many more orders. [The study](../studies/0001-how-long-do-500-reminders-take.md) measured 500, and we have never had more than 96.

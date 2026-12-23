@@ -1,20 +1,32 @@
 ---
 title: "Decisions live beside the code"
+number: 0001
 status: accepted
 date: 2026-12-23
+owner: "The people who keep this project"
+replaces: none
+replaced-by: none
+tasks: []
+pulls: []
 ---
 
 # Decisions live beside the code
 
 Diagram: below
 
-## Asked
+## Question
 
-Where do we write down why something is as it is, so that the next person and the next agent find it?
+Where do we write down why something is as it is, so that the next person and the next agent find it? A chat ends, and an agent starts every day without yesterday.
+
+## Options
+
+1. **Files in this repository.** Every agent can read them, and they change in the same review as the code. But there are no comments beside the text, and nobody without access to the repository can read them.
+2. **A wiki.** It is comfortable to write in. But an agent does not see it, and it does not go back in time with the code.
+3. **Commit messages only.** They need nothing new. But a decision is hard to find in them, and one that was thrown out leaves no trace.
 
 ## Decision
 
-In this repository, in `atlas/`, as plain Markdown files. A change to a decision goes through the same review as a change to the code.
+They live in `atlas/`, as plain Markdown files, because an agent reads files and because the old code then has the reasons of its time beside it.
 
 ```mermaid
 flowchart LR
@@ -25,13 +37,11 @@ flowchart LR
     atlas -->|the next agent starts here| agent
 ```
 
-## Why, and what we give up
+## What follows
 
-- **An agent reads files.** It has no access to a wiki, and a chat ends.
-- **Code and reason stay together.** An old version of the code has the reasons of that time beside it.
-- **It needs no tool.** Any editor and any agent can read it.
-
-We give up the comfort of a wiki: no comments beside the text, no page for people without access to the repository.
+- **Easier:** any editor and any agent can read them, with no tool and no account.
+- **Harder:** somebody has to keep them true. A record that is wrong is worse than none.
+- **We decide again** if people stop writing them.
 
 ## Not proven
 

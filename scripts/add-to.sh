@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.." || exit 1
 copied=0
 kept=0
 # What git knows, without the kit's own README and license.
-git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh | {
+git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/new-record.sh | {
   while IFS= read -r f; do
     if [ -e "$to/$f" ] || [ -L "$to/$f" ]; then
       echo "kept    $f (yours)"
