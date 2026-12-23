@@ -1,0 +1,137 @@
+# CI
+
+Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). A check that passed on the same files before does not run again. All of it ends in one job, `gate`.
+
+```mermaid
+flowchart LR
+  push([pull request or push to main]) --> checks[job checks<br>ahto check run]
+  push --> pr[job pull-request<br>text, tests, guards]
+  checks <--> store[(passes from before)]
+  checks --> gate{job gate}
+  pr --> gate
+  gate -->|green| merge([you may merge])
+```
+
+Diagram: art-bd0902b58c34fa6d6cbe
+
+## Set it up
+
+**1. Copy the files.** From the starter kit, with your project in `~/code/my-project`:
+
+```sh
+scripts/add-to.sh ~/code/my-project
+to=~/code/my-project
+mkdir -p $to/.github/workflows $to/ci $to/scripts
+cp -n .github/workflows/ci.yml .github/workflows/security.yml $to/.github/workflows/
+cp -n ci/checks.json ci/tools.txt $to/ci/
+cp -n scripts/ci-* $to/scripts/
+```
+
+`cp -n` leaves a file of yours alone. If you have a file of the same name, compare the two by hand.
+
+**2. Write your commands.** `build`, `lint` and `test` are empty at first. In a Go, Rust, Node or Python project they fail until you fill them in, and they print the line to use:
+
+```sh
+scripts/ci-todo.sh test
+```
+
+Paste each line into `ci/checks.json` over the one with the same name, then delete `scripts/ci-todo.sh`.
+
+| Language | build | lint | test | It expects |
+|---|---|---|---|---|
+| Go | `go build ./...` | `test -z "$(gofmt -l .)" && go vet ./...` | `go test ./...` | `go.mod` at the top |
+| Rust | `cargo build --locked` | `cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings` | `cargo test --locked` | `Cargo.lock` committed |
+| Node | `npm run build` | `npm run lint` | `npm test` | those scripts and `package-lock.json` |
+| Python | `python3 -m compileall -q src` | `python3 -m ruff check .` | `python3 -m pytest` | code in `src/`, `pytest` and `ruff` in `requirements.txt` |
+
+Each row was run on a very small project on Linux, outside GitHub. Any other language works the same way: a check is any shell command. Delete a line you do not need.
+
+**3. Run it on your machine.** Commit, then:
+
+```sh
+scripts/ci-local.sh
+```
+
+It needs git, curl, Python 3.9 or newer, and your language's own tools. It downloads the other programs into `.cache/` and runs one only when its sha256 matches [`ci/tools.txt`](../ci/tools.txt). On Windows use WSL.
+
+**4. Open a pull request.** Its text needs a part that says what you ran:
+
+```md
+## Tested
+`scripts/ci-local.sh` passes.
+Guards: this pull request sets CI up.
+```
+
+The second line is needed because this pull request adds the workflows.
+
+**5. Require `gate`.** In the repository's settings on GitHub, protect `main` and make `gate` the only required check. On GitHub's free plan a private repository cannot require a check, so there `gate` can only warn you.
+
+## The files
+
+| File | What it does | Change it when |
+|---|---|---|
+| `ci/checks.json` | The checks, and the files each one reads | You add or change a command |
+| `ci/tools.txt` | Versions and sha256 of the downloaded programs | You move to a newer version |
+| `.github/workflows/ci.yml` | The three jobs | Your setup differs (see below) |
+| `.github/workflows/security.yml` | Once a day: known holes and keys in all of history | You want another hour |
+| `scripts/ci-local.sh` | The same checks on your machine | Rarely |
+| `scripts/ci-pr.py`, `ci-pr-test.py` | The pull request's text, tests and guards, and their cases | A gate judges wrongly |
+| `scripts/ci-secrets.sh`, `ci-dependencies.py`, `ci-workflows.sh`, `ci-merge-markers.sh` | One check each | Rarely |
+| `scripts/ci-base.sh`, `ci-tool.sh` | Which commit to compare with, and how programs are fetched | Rarely |
+
+Things you may need to change:
+
+- **Another setup.** `ci.yml` sets up Go, Node and Python only when a check that will run `needs` them. It uses `npm ci` and `requirements.txt`. For pnpm, yarn or an editable Python install, change that step. For another toolchain, give the check `"needs": ["java"]` and add a step with `if: steps.plan.outputs.need_java == 'true'`.
+- **No `atlas/`.** Delete the `records` line. It fails without the folder, and also on records that do not follow this kit's templates.
+- **Variables.** A check gets a cleaned environment with no tokens or passwords. Name each variable of your own in `env`.
+- **Inputs.** A stored pass is reused while the check's `inputs` are unchanged. If a test reads a `.md` file, something in `docs/`, or a toolchain version that no input holds, add it to the inputs.
+- **Pins.** Actions and programs are pinned and do not update themselves.
+
+## When a check stops you
+
+| Check | How to go on |
+|---|---|
+| `secrets` | Replace the key, then take the commit out of the branch. A false find goes into `.gitleaksignore` |
+| `dependencies` | Take a version without the hole, or say why it cannot hurt in `osv-scanner.toml` |
+| `text` | Add the `## Tested` part |
+| `tests`: a test was removed, skipped or emptied | Put it back, or add a line `Tests: why` to the text |
+| `guards`: something that decides whether a pull request passes was changed | Take it out, or add a line `Guards: why` |
+
+`text`, `tests` and `guards` read words and patterns, so they can be wrong. We ran them on 300 merged changes from each of 10 public projects (2684 changes by people):
+
+- `tests` stopped 43 of them (1.6%). By a reading of commit subjects and samples, these did remove, skip or replace tests. It asks for one line.
+- `guards` stopped about 268 (10%). They did change CI or lint settings, though most weakened nothing. A change that only moves a pinned version does not count.
+
+`tests` misses a test whose expected value was made weaker, and a real test swapped for an empty one. It can stop a change that moves a check into a helper (outside Go). None of this replaces a review.
+
+## Why all tests run
+
+`ahto check affected` can pick the tests a change reaches. The kit does not use it. We broke one function at a time in real projects and asked it which tests to run:
+
+| Project | Language | Breaks that made a test fail | Answers that left a failing test out | Of those, no test picked at all |
+|---|---|---|---|---|
+| cobra | Go | 27 | 0 | 0 |
+| gin | Go | 28 | 14 | 0 |
+| flask | Python | 25 | 24 | 17 |
+| bytes (23 of 30 tries) | Rust | 13 | 12 | 6 |
+
+TypeScript was not measured enough to say. Java, C# and C++ tests are only listed by the command, not run.
+
+Some answers said `no tests reach this change` and ended with success while tests failed. So the kit runs all your tests. What it saves is the checks whose files did not change.
+
+Building the index it needs took 0.6 to 7 seconds and 3 to 77 MB for repositories of 380 to 5566 commits.
+
+In a bigger repository `checks` takes as long as your slowest checks take. In a pull request, a check whose inputs equal `main`'s is skipped: `main`'s own run answers for it.
+
+## What it costs
+
+- A public repository pays nothing for GitHub's standard runners.
+- A private repository uses your plan's minutes. GitHub rounds each job up to a whole minute, so a run is at least 3 minutes, plus your tests. The daily run is at least 1 minute a day.
+- This kit's own first run on GitHub: `checks` took 10 seconds and `gate` 3, with no language to set up. Your setup and tests come on top.
+- On your machine, for a small Go project on Linux: the first run took about 8 seconds with downloads, and under 0.1 seconds with nothing changed.
+
+No account or key is needed. `dependencies` sends package names and versions to osv.dev.
+
+## What it does not do
+
+It does not deploy, release or publish. It does not measure coverage. It runs on one system, Linux, with one version of your language. It does not check the text of a pull request from Dependabot or Renovate. On GitHub it has run for a push to `main` of this kit. A pull request's run and the language setup steps have not run there yet; their commands were run by hand in a Linux container.
