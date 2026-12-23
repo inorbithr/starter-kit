@@ -97,8 +97,26 @@ jobs:
           git show HEAD^1:scripts/ci-pr.py >"$RUNNER_TEMP/ci-pr.py" || cp scripts/ci-pr.py "$RUNNER_TEMP/ci-pr.py"
           python3 -I "$RUNNER_TEMP/ci-pr.py" --base HEAD^1 --event "$GITHUB_EVENT_PATH"
 
+  # kit>
+  # The kit's own job, not copied into a project. Its scripts promise to run on macOS, where
+  # /bin/sh is bash 3.2 and the tools are BSD's.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/test.sh
+
+  # <kit
   gate:
-    needs: [checks, pull-request]
+    needs:
+      - checks
+      - pull-request
+      # kit>
+      - macos
+      # <kit
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -106,8 +124,15 @@ jobs:
       - env:
           CHECKS: ${{ needs.checks.result }}
           PULL_REQUEST: ${{ needs.pull-request.result }}
+          # kit>
+          MACOS: ${{ needs.macos.result }}
+          # <kit
         run: |
           echo "checks: $CHECKS, pull-request: $PULL_REQUEST"
           [ "$CHECKS" = success ] || exit 1
+          # kit>
+          echo "macos: $MACOS"
+          [ "$MACOS" = success ] || exit 1
+          # <kit
           # Only a run that is not for a pull request may skip that job.
           [ "$PULL_REQUEST" = success ] || { [ "$PULL_REQUEST" = skipped ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; }

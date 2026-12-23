@@ -12,8 +12,6 @@ flowchart LR
   gate -->|green| merge([you may merge])
 ```
 
-Diagram: art-bd0902b58c34fa6d6cbe
-
 ## Set it up
 
 **1. Copy the files.** From the starter kit, with your project in `~/code/my-project`:
@@ -22,9 +20,9 @@ Diagram: art-bd0902b58c34fa6d6cbe
 scripts/add-to.sh ~/code/my-project
 ```
 
-It leaves a file of yours alone and says `kept`. If that is your own `.github/workflows/ci.yml`, compare the two by hand. The checks named `kit-` in this kit's `ci/checks.json` are about the kit itself and are not copied.
+From `.github/` you get the two workflows and the pull request template. Who owns the code, issue forms and dependency updates are yours to write. It leaves a file of yours alone and says `kept`. If that is your own `.github/workflows/ci.yml`, compare the two by hand. The checks named `kit-` in this kit's `ci/checks.json` are about the kit itself and are not copied.
 
-You want no CI from here? Delete `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `ci/` and `scripts/ci-*` in your project.
+You want no CI from here? Delete `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `ci/`, `scripts/ci-*` and `.github/PULL_REQUEST_TEMPLATE.md` in your project.
 
 **2. Write your commands.** `build`, `lint` and `test` are empty at first. In a Go, Rust, Node or Python project they fail until you fill them in, and they print the line to use:
 
@@ -49,9 +47,9 @@ Each row was run on a very small project on Linux, outside GitHub. Any other lan
 scripts/ci-local.sh
 ```
 
-It needs git, curl, Python 3.9 or newer, and your language's own tools. It downloads the other programs into `.cache/` and runs one only when its sha256 matches [`ci/tools.txt`](../ci/tools.txt). On Windows use WSL.
+It needs git, curl, Python 3.9 or newer, and your language's own tools. It downloads the other programs into `.cache/` and runs one only when its sha256 matches [`ci/tools.txt`](../ci/tools.txt), and later only while the file in `.cache/` is still the one that was checked. On Windows use WSL.
 
-**4. Open a pull request.** Its text needs a part that says what you ran:
+**4. Open a pull request.** Its text needs a part that says what you ran (the template has the heading):
 
 ```md
 ## Tested
@@ -83,6 +81,10 @@ Things you may need to change:
 - **Variables.** A check gets a cleaned environment with no tokens or passwords. Name each variable of your own in `env`.
 - **Inputs.** A stored pass is reused while the check's `inputs` are unchanged. If a test reads a `.md` file, something in `docs/`, or a toolchain version that no input holds, add it to the inputs.
 - **Pins.** Actions and programs are pinned and do not update themselves.
+
+## This kit's own run
+
+The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` waits for it. It stands between `# kit>` and `# <kit` in `ci.yml`, so a project does not get it. The same tests run on Linux in the check `kit-scripts`. They copy the kit into an empty project and into one with files of its own, and each copy's `ci-local.sh` has to pass. A script without a test fails them.
 
 ## When a check stops you
 
@@ -132,4 +134,4 @@ No account or key is needed. `dependencies` sends package names and versions to 
 
 ## What it does not do
 
-It does not deploy, release or publish. It does not measure coverage. It runs on one system, Linux, with one version of your language. It does not check the text of a pull request from Dependabot or Renovate. On GitHub it has run for a push to `main` of this kit. A pull request's run and the language setup steps have not run there yet; their commands were run by hand in a Linux container.
+It does not deploy, release or publish. It does not measure coverage. In your project it runs on one system, Linux, with one version of your language. It does not check the text of a pull request from Dependabot or Renovate. The language setup steps have not run on GitHub yet; their commands were run by hand in a Linux container.

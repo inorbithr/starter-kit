@@ -65,4 +65,4 @@ On GitHub, [one job](docs/ci.md) says whether a pull request may be merged. It l
 
 Each part works without the others. Delete what you do not want. All pages are in [docs/](docs/README.md).
 
-[Apache 2.0](LICENSE). Early days: things will still move.
+[Contributing](CONTRIBUTING.md), [security](SECURITY.md), [code of conduct](CODE_OF_CONDUCT.md). [Apache 2.0](LICENSE). Early days: things will still move.
