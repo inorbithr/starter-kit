@@ -1,10 +1,11 @@
-# Rules that hold when nobody is looking.
+# Rules that hold when nobody is looking. What a rule reads is the command: a push
+# inside a script that the command starts is not seen.
 
 # Only stops, so it works before the project is approved.
 [[workflow]]
 name = "No force push"
 on = "tool.before"
-when = 'tool == Bash and push == any and (command ~ "--force" or command ~ " -f")'
+when = 'tool == Bash and (push ~ "forced" or (push == risky and (command ~ "--force" or command ~ "push -f")))'
 steps = [{ stop = "Force push is off in this project. Push a new commit instead." }]
 
 # Only hides, so it works before the project is approved.
@@ -14,12 +15,13 @@ on = "request.before"
 when = 'secret == token or secret == card or secret == iban or secret == password'
 mask = true
 
-# Asks a person, so the project must be approved once.
+# Acts, so it waits until the project is approved.
 [[workflow]]
-name = "Ask before a push to main"
+name = "Ask before a risky push"
 on = "tool.before"
-when = 'tool == Bash and push == any and (push ~ "default" or command ~ "main" or command == "git push")'
+when = 'tool == Bash and push == risky'
 steps = [
-  { ask = "Push to main?", timeout = "5m", on_timeout = "deny" },
-  { note = "push to main: {answer} at {time}", if = "continued" },
+  { ask = "Push to main?", timeout = "5m", on_timeout = "deny", if = 'push ~ "default"' },
+  { ask = "Push this? It deletes something, sends everything, or Ahto Term cannot tell what it sends.", timeout = "5m", on_timeout = "deny", if = 'not push ~ "default"' },
+  { note = "push: {answer} at {time}", if = "continued" },
 ]

@@ -40,7 +40,9 @@ There are four kinds: what is wanted, how it could be built, what was decided, w
 
 ## Rules that hold when nobody looks
 
-"Never force push" in a prompt is a wish. In [`workflows.toml`](.ahto/term/workflows.toml) it is a stop. The same folder brings [tabs and skills](.ahto/README.md) to everybody who opens the project. Nothing that acts runs before you approve it once.
+"Never force push" in a prompt is a wish. In [`workflows.toml`](.ahto/term/workflows.toml) it is a stop, from the first minute. A push to main asks you first, once you have approved the project. What a script does inside is not seen: a rule reads the command, not the script.
+
+The same folder brings [tabs and skills](.ahto/README.md) to everybody who opens the project.
 
 ## Answers instead of searching
 

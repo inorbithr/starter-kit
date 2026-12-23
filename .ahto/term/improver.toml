@@ -1,3 +1,5 @@
 # Never sent to a model from this project's tabs. It adds to your own list.
 files = [".env", "*.pem", "*.key"]
-folders = ["private"]
+# A folder is found by its name in any text. So take a name that is no ordinary word: "private"
+# would also hide that word in the code of every Java or TypeScript file.
+folders = ["private-data"]
