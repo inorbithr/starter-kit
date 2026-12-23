@@ -95,6 +95,11 @@ if (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"; then ok; else no
 same "a file that is there stays" "$(cat "$work/mine/AGENTS.md")" mine
 if "$work/mine/scripts/check-atlas.sh" > "$work/out"; then ok; else no "the copy passes its own check" "$(cat "$work/out")"; fi
 if (cd "$kit" && scripts/add-to.sh "$work") > /dev/null; then no "a folder that is no repository"; else ok; fi
+same "the kit's own checks stay here" "$(grep -c '"kit-' "$work/mine/ci/checks.json")" 0
+if python3 -m json.tool "$work/mine/ci/checks.json" > /dev/null; then ok; else no "the copied checks.json can be read" ""; fi
+for f in $(cd "$kit" && git ls-files .github 'scripts/ci-*'); do
+  if cmp -s "$kit/$f" "$work/mine/$f"; then ok; else no "$f is copied as it is" ""; fi
+done
 same "a start for docs" "$(sed -n 1p "$work/mine/docs/README.md")" "# Docs"
 (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"
 case "$(cat "$work/out")" in *"0 copied, "*) ok ;; *) no "a second run copies nothing" "$(cat "$work/out")" ;; esac

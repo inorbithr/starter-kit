@@ -50,13 +50,16 @@ The same folder brings [tabs and skills](.ahto/README.md) to everybody who opens
 
 [`.mcp.json`](.mcp.json) connects agents to [ahto](https://github.com/inorbithr/ahto) on your own machine. Who calls this function, which tests cover it, why is it like this: one question, not twenty searches. It keeps [tasks](docs/tasks.md) too, so that an agent knows what comes next and when it is done.
 
-<!-- CI: its two sentences go here -->
+## One gate before main
+
+On GitHub, [one job](docs/ci.md) says whether a pull request may be merged. It looks for keys, for known holes in your packages and for tests that went, and runs your own build and tests. What passed on the same files before does not run again.
 
 ## What you need
 
 | Part | Works with |
 |---|---|
 | `AGENTS.md`, `atlas/`, `docs/` | Any agent, any editor |
+| `.github/`, `ci/` | GitHub Actions. `scripts/ci-local.sh` runs the same on your machine |
 | `.mcp.json` | [ahto](https://ahto.dev), open source |
 | `.ahto/` | Ahto Term, in private preview. Without it, only the [tools](docs/tools.md#without-ahto-term) are of use |
 

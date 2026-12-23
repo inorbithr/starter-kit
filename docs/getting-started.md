@@ -13,7 +13,7 @@ scripts/add-to.sh ~/code/my-project
 It lists each file and ends like this:
 
 ```
-41 copied, 0 left alone.
+55 copied, 0 left alone.
 Add this line to your .gitignore: .ahto/term/local/
 Next: write your build and test commands into AGENTS.md.
 ```

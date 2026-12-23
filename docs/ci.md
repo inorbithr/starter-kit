@@ -20,14 +20,11 @@ Diagram: art-bd0902b58c34fa6d6cbe
 
 ```sh
 scripts/add-to.sh ~/code/my-project
-to=~/code/my-project
-mkdir -p $to/.github/workflows $to/ci $to/scripts
-cp -n .github/workflows/ci.yml .github/workflows/security.yml $to/.github/workflows/
-cp -n ci/checks.json ci/tools.txt $to/ci/
-cp -n scripts/ci-* $to/scripts/
 ```
 
-`cp -n` leaves a file of yours alone. If you have a file of the same name, compare the two by hand.
+It leaves a file of yours alone and says `kept`. If that is your own `.github/workflows/ci.yml`, compare the two by hand. The checks named `kit-` in this kit's `ci/checks.json` are about the kit itself and are not copied.
+
+You want no CI from here? Delete `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `ci/` and `scripts/ci-*` in your project.
 
 **2. Write your commands.** `build`, `lint` and `test` are empty at first. In a Go, Rust, Node or Python project they fail until you fill them in, and they print the line to use:
 

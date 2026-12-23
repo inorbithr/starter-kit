@@ -20,6 +20,10 @@
     {"name": "workflows", "run": "scripts/ci-workflows.sh", "inputs": [".github", "scripts/ci-workflows.sh", "ci/tools.txt"]},
     {"name": "merge-markers", "run": "scripts/ci-merge-markers.sh", "inputs": ["."]},
     {"name": "records", "run": "scripts/check-atlas.sh", "inputs": ["atlas", "scripts/check-atlas.sh"]},
+    {"name": "kit-scripts", "run": "scripts/test.sh && shellcheck -S warning scripts/*.sh wasm/build.sh", "inputs": ["."]},
+    {"name": "kit-docs", "run": "scripts/check-docs.sh", "inputs": ["."]},
+    {"name": "kit-examples", "run": "scripts/check-atlas.sh examples/breadbox && scripts/spec-check.sh examples/breadbox && python3 -m unittest discover examples/breadbox", "inputs": ["examples", "scripts/check-atlas.sh", "scripts/spec-check.sh"]},
+    {"name": "kit-tools", "run": "cd wasm && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --quiet --locked && ./build.sh --check", "inputs": ["wasm", ":(glob).ahto/term/tools/*/tool.wasm"]},
     {"name": "ci-self-test", "run": "python3 scripts/ci-pr-test.py", "inputs": ["scripts/ci-pr.py", "scripts/ci-pr-test.py"]}
   ]
 }

@@ -22,8 +22,11 @@ add() {
 }
 # What git knows, without what is about the kit itself: its README, license, docs and examples.
 git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/check-docs.sh \
-  scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh | {
+  scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh .github ci 'scripts/ci-*' ':!ci/checks.json' | {
   while IFS= read -r f; do add "$f"; done
+  # The checks named kit- are about the kit itself.
+  checks=$(mktemp) && grep -v '"name": "kit-' ci/checks.json > "$checks" && chmod 644 "$checks" && add "$checks" ci/checks.json
+  rm -f "$checks"
   # A project that has docs keeps its own way in.
   [ -d "$to/docs" ] || add atlas/templates/docs.md docs/README.md
   echo
