@@ -16,7 +16,7 @@ Diagram: below
 
 ## Question
 
-Where do we write down why something is as it is, so that the next person and the next agent find it? A chat ends, and an agent starts every day without yesterday.
+Where do we write down why something is as it is, so that the next person and the next agent find it? A chat ends, and an agent starts every day knowing nothing about yesterday.
 
 ## Options
 

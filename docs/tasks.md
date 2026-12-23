@@ -57,7 +57,7 @@ ID                          STATE  HOURS  DUE  TITLE
 01MAHADT68YXF94DNKR6TT1JP5  ready  -      -    A customer gets a reminder on the morning of the pickup
 ```
 
-**4. Say that you started,** so that nobody else does.
+**4. Say that you started,** so that nobody else starts it too.
 
 ```sh
 ahto task state 01MAHADT68YXF94DNKR6TT1JP5 doing
@@ -92,7 +92,7 @@ An agent has the same steps as tools. The kit's [`.mcp.json`](../.mcp.json) offe
 | Start or finish | `ahto task state <id>` | `task_set_state`, with `evidence` |
 | This one waits for that one | `ahto task link <this> <that>` | `task_add_link` |
 
-Reading works at once. For writing, ahto wants a token, so that a web page in your browser can not change your tasks. Put this into the file that your shell reads at its start, and open a new terminal:
+Reading works right away. For writing, ahto wants a token, so that a web page in your browser can not change your tasks. Put this into the file that your shell reads at its start, and open a new terminal:
 
 ```sh
 export AHTO_WRITE_TOKEN="$(ahto write-token)"

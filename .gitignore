@@ -1,5 +1,4 @@
-# Your own settings for this project, never shared
-.ahto/term/local/
+# Your own settings for this project, never shared. .ahto/term has its own .gitignore.
 .claude/settings.local.json
 
 # Secrets

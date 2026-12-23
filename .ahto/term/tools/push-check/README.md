@@ -1,6 +1,6 @@
 # push-check
 
-Agents commit with `git add -A`. What lies in the folder goes along: a `.env`, a key pasted for a quick try, a breakpoint.
+Agents commit with `git add -A`. Whatever is in the folder goes with it: a `.env`, a key pasted for a quick try, a breakpoint.
 
 It reads the diff of a push and stops it for:
 

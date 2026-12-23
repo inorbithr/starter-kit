@@ -10,6 +10,10 @@ covered=
 covers() { covered="$covered $*"; }
 # Nothing of the run or the machine around the tests reaches them.
 unset CI CI_BASE GITHUB_ACTIONS GITHUB_EVENT_NAME
+# Some cases run the real programs of mise.toml. The copies of the kit below are trusted for this
+# run only, so that nothing is written down about them.
+command -v mise > /dev/null || { echo "The tests need mise: https://mise.jdx.dev/installing-mise.html" >&2; exit 2; }
+export MISE_TRUSTED_CONFIG_PATHS="$work"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 ok() { passed=$((passed + 1)); }
@@ -124,6 +128,58 @@ same "the kit's job stays here" "$(grep -ci -e macos -e '# kit>' -e '# <kit' "$w
 same "a start for docs" "$(sed -n 1p "$work/mine/docs/README.md")" "# Docs"
 (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"
 case "$(cat "$work/out")" in *"0 copied, "*) ok ;; *) no "a second run copies nothing" "$(cat "$work/out")" ;; esac
+# A project without a mise.toml gets one, without what only the kit needs.
+same "no tool or task of the kit alone" "$(grep -cE '^(rust|shellcheck|java) |tasks\.(test|add|"tools:build")|kit>' "$work/mine/mise.toml")" 0
+same "nor in its lock" "$(grep -cE 'tools\.(rust|shellcheck)[].]' "$work/mine/mise.lock")" 0
+# Every program it names is in its lock, or the real mise would say no.
+locked() { (cd "$1" && MISE_LOCKED=1 mise install --dry-run 2>&1); }
+if out=$(locked "$work/mine"); then ok; else no "a new project: every program is locked" "$out"; fi
+rm -rf "$work/theirs"; mkdir "$work/theirs"; git -C "$work/theirs" init -q
+printf '[tools]\n' > "$work/theirs/mise.toml"; cp "$work/theirs/mise.toml" "$work/theirs.toml"
+(cd "$kit" && scripts/add-to.sh "$work/theirs") > "$work/out"
+if cmp -s "$work/theirs.toml" "$work/theirs/mise.toml"; then ok; else no "their mise.toml is not changed" ""; fi
+if [ -e "$work/theirs/mise.lock" ]; then no "no lock is put beside their mise.toml" ""; else ok; fi
+beside=$work/theirs/.config/mise/conf.d/starter-kit.toml
+same "the programs come beside it, without settings for theirs" "$(grep -c -e '^ahto = "0' -e '^\[settings\]' "$beside")" 1
+if out=$(locked "$work/theirs"); then ok; else no "beside their mise.toml: every program is locked" "$out"; fi
+case "$(cd "$work/theirs" && mise tasks ls 2>&1)" in *check*specs*) ok ;; *) no "the tasks come with it" "$(cd "$work/theirs" && mise tasks ls 2>&1)" ;; esac
+(cd "$kit" && scripts/add-to.sh "$work/theirs") > "$work/out"
+case "$(cat "$work/out")" in *"0 copied, "*) ok ;; *) no "beside theirs, a second run copies nothing" "$(cat "$work/out")" ;; esac
+# A lock that is theirs stays, and the script says what is left to do.
+rm "$work/theirs/.config/mise/mise.lock"; echo '# theirs' > "$work/theirs/.config/mise/mise.lock"
+(cd "$kit" && scripts/add-to.sh "$work/theirs") > "$work/out"
+case "$(cat "$work/out")" in *'Run "mise lock"'*) ok ;; *) no "a lock of theirs: says to lock" "$(cat "$work/out")" ;; esac
+
+# add-to.sh --small: the instructions and the records, and nothing that runs by itself.
+for d in small whole; do mkdir "$work/$d"; git -C "$work/$d" init -q; done
+(cd "$kit" && scripts/add-to.sh --small "$work/small") > "$work/out" || no "add-to.sh --small" "$(cat "$work/out")"
+few=$(grep -c '^copied ' "$work/out")
+case "$(cat "$work/out")" in *"run it again without --small"*) ok ;; *) no "the small start says how to get the rest" "$(cat "$work/out")" ;; esac
+same "no rules, tools, CI or mise" "$(cd "$work/small" && find .ahto .github ci mise.toml mise.lock .config 'scripts/ci-exec.sh' 2> /dev/null)" ""
+if "$work/small/scripts/check-atlas.sh" > "$work/out" && "$work/small/scripts/check-docs.sh" >> "$work/out"; then ok; else no "the small copy passes its own checks" "$(cat "$work/out")"; fi
+# What a copied page or script tells an agent to run is there.
+for f in $(cd "$work/small" && grep -rhoE '(scripts/[a-z-]+[.](sh|mjs)|[.]mcp[.]json)' AGENTS.md CLAUDE.md atlas docs | sort -u); do
+  if [ -e "$work/small/$f" ]; then ok; else no "the small copy names $f, which did not come" ""; fi
+done
+echo "changed by me" >> "$work/small/AGENTS.md"
+(cd "$kit" && scripts/add-to.sh "$work/small") > "$work/out"
+case "$(tail -n 1 "$work/small/AGENTS.md")" in "changed by me") ok ;; *) no "the rest leaves what is there" "" ;; esac
+(cd "$kit" && scripts/add-to.sh "$work/whole") > "$work/out"
+all=$(grep -c '^copied ' "$work/out")
+same "small and then the rest is the whole" "$(cd "$work/small" && git ls-files -o | LC_ALL=C sort)" "$(cd "$work/whole" && git ls-files -o | LC_ALL=C sort)"
+# The numbers that the docs show are the real ones.
+for n in "$few" "$all"; do
+  if grep -q "^$n copied, 0 left alone[.]$" "$kit/docs/getting-started.md"; then ok; else no "docs/getting-started.md does not say: $n copied" ""; fi
+done
+# .ahto/term/local/ is nobody else's, and the project's .gitignore is not needed for it.
+if git -C "$work/whole" check-ignore -q .ahto/term/local/x; then ok; else no "local/ is ignored in a project" ""; fi
+if git -C "$kit" check-ignore -q .ahto/term/local/x; then ok; else no "local/ is ignored in the kit" ""; fi
+same "nothing to add to .gitignore" "$(grep -cE 'Add this line|does not name' "$work/out")" 0
+rm -rf "$work/whole"; mkdir -p "$work/whole/.ahto/term"; git -C "$work/whole" init -q
+echo "notes" > "$work/whole/.ahto/term/.gitignore"
+(cd "$kit" && scripts/add-to.sh "$work/whole") > "$work/out"
+same "their .gitignore there stays" "$(cat "$work/whole/.ahto/term/.gitignore")" notes
+case "$(cat "$work/out")" in *"does not name local/"*) ok ;; *) no "and it is said that local/ is not ignored" "$(cat "$work/out")" ;; esac
 
 # check-docs.sh
 covers scripts/check-docs.sh
@@ -175,12 +231,12 @@ is() {
 repo() {
   r=$work/r; rm -rf "$r"; mkdir -p "$r/scripts" "$r/ci"
   git -C "$r" init -q; git -C "$r" symbolic-ref HEAD refs/heads/main
-  cp "$kit"/scripts/ci-* "$r/scripts/"; cp "$kit/ci/tools.txt" "$r/ci/"
+  cp "$kit"/scripts/ci-* "$r/scripts/"; cp "$kit/mise.toml" "$kit/mise.lock" "$r/"; mkdir "$r/wasm"; cp "$kit/wasm/rust-toolchain.toml" "$r/wasm/"
   printf '.cache/\n__pycache__/\n' > "$r/.gitignore"
 }
 commit() { git -C "$r" add -A && git -C "$r" commit -q --allow-empty -m "$1"; }
-# stub <script>: stands in for scripts/ci-tool.sh, so that a case needs no download.
-stub() { printf '#!/bin/sh\n%s\n' "$1" > "$r/scripts/ci-tool.sh"; chmod +x "$r/scripts/ci-tool.sh"; }
+# stub <script>: stands in for scripts/ci-exec.sh, so that a case needs no download.
+stub() { printf '#!/bin/sh\n%s\n' "$1" > "$r/scripts/ci-exec.sh"; chmod +x "$r/scripts/ci-exec.sh"; }
 
 covers scripts/ci-base.sh
 repo; commit one; run "$r/scripts/ci-base.sh"; same "no main of origin: nothing" "$code:$out" "0:"
@@ -205,6 +261,7 @@ for pair in go.mod:Go Cargo.toml:Rust package.json:Node pyproject.toml:Python re
   repo; touch "$r/${pair%:*}"
   for what in build lint test; do
     run "$r/scripts/ci-todo.sh" $what; is "${pair%:*}: $what is not written yet" 1 "a ${pair#*:} project"
+    case "$(echo "$out" | sed -n 1p)" in *"put your $what command into ci/checks.json"*) ok ;; *) no "${pair%:*}: the first line says what to do" "$out" ;; esac
     if echo "$out" | sed -n "s/^ *\({.*}\),*$/\1/p" | python3 -c 'import json, sys; assert json.load(sys.stdin)["name"] == sys.argv[1]' $what 2> /dev/null; then
       ok
     else no "${pair%:*}: the $what line to paste is JSON" "$out"; fi
@@ -213,39 +270,48 @@ done
 repo; run "$r/scripts/ci-todo.sh" test; is "no language: nothing to run" 0 "Nothing was checked"
 run "$r/scripts/ci-todo.sh"; if [ "$code" != 0 ]; then ok; else no "ci-todo.sh without a word" "$out"; fi
 
-covers scripts/ci-tool.sh
-sum_of() { python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
-os=$(uname -s | tr '[:upper:]' '[:lower:]')
-case $(uname -m) in x86_64 | amd64) arch=amd64 ;; arm64 | aarch64) arch=arm64 ;; *) arch=$(uname -m) ;; esac
-rm -rf "$work/web" "$work/curl"; mkdir -p "$work/web" "$work/curl"
-printf '#!/bin/sh\necho "demo ran: $*"\n' > "$work/web/demo"
-(cd "$work/web" && tar -czf demo.tar.gz demo && tar -czf other.tar.gz demo.tar.gz)
-# A curl that takes the file from $work/web.
-cat > "$work/curl/curl" <<EOF
+covers scripts/ci-exec.sh
+# First with a mise that only says what it was asked, then with the real one.
+rm -rf "$work/fake"; mkdir -p "$work/fake"
+printf '#!/bin/sh\necho "demo ran: $*"; exit "${DEMO_ENDS:-0}"\n' > "$work/fake/demo"
+cat > "$work/fake/mise" <<EOF
 #!/bin/sh
-while [ \$# -gt 1 ]; do [ "\$1" != --output ] || to=\$2; shift; done
-cp "$work/web/\${1##*/}" "\$to"
+echo "mise \$* locked=\${MISE_LOCKED:-no}" >> "$work/fake/asked"
+case \$1 in
+  install) [ "\$3" != unlocked ] ;;
+  which) [ "\$2" != elsewhere ] && echo "$work/fake/demo" ;;
+  exec) shift 2; exec "\$@" ;;
+esac
 EOF
-chmod +x "$work/curl/curl"
-tools() { echo "demo $os $arch $1 https://example.invalid/$2" > "$r/ci/tools.txt"; }
-demo() { run env PATH="$work/curl:$PATH" "$r/scripts/ci-tool.sh" "$@"; }
-for file in demo demo.tar.gz; do
-  repo; tools "$(sum_of "$work/web/$file")" $file
-  demo demo one two; is "$file: fetched and run" 0 "demo ran: one two"
-  mv "$work/web/$file" "$work/web/away"; demo demo again; is "$file: the second time from the cache" 0 "demo ran: again"
-  mv "$work/web/away" "$work/web/$file"
-  for bin in "$r"/.cache/ci-tools/demo-*/demo; do echo 'echo changed' >> "$bin"; done
-  demo demo; is "$file: a cached file that changed is not run" 2 "is not the file that was checked"
-  case "$out" in *"demo ran"*) no "$file: it ran all the same" "$out" ;; *) ok ;; esac
-done
-repo; tools 0000 demo; demo demo; is "another sha256" 2 "was not run: its sha256 is"
-same "nothing of it is kept" "$(find "$r/.cache" -type f -name demo | wc -l | tr -d ' ')" 0
-tools "$(sum_of "$work/web/demo")" demo; demo demo; is "the right sum" 0
-tools 1111 demo; demo demo; is "a new sum beside a cached file" 2 "was not run"
-tools "$(sum_of "$work/web/other.tar.gz")" other.tar.gz; demo demo; is "an archive without the program" 2 "does not hold a file named demo"
-tools 2222 gone; demo demo; is "a download that fails" 2 "Could not download demo"
-demo nothing; is "a program that is not listed" 2 "has no nothing for"
-demo; is "no program named" 2 usage
+chmod +x "$work/fake/mise" "$work/fake/demo"
+repo
+with_fake() { run env PATH="$work/fake:$PATH" "$r/scripts/ci-exec.sh" "$@"; }
+with_fake demo one "two words"; is "runs what mise holds" 0 "demo ran: one two words"
+same "installs, finds and runs, locked" "$(cat "$work/fake/asked")" "mise install --quiet demo locked=1
+mise which demo locked=1
+mise exec -- $work/fake/demo one two words locked=no"
+DEMO_ENDS=1 with_fake demo; is "ends as the program ends" 1
+with_fake unlocked; is "nothing runs when mise will not install it" 2
+case "$out" in *"demo ran"*) no "it ran all the same" "$out" ;; *) ok ;; esac
+with_fake elsewhere; is "nothing runs when mise does not hold it" 2
+case "$out" in *"demo ran"*) no "it ran all the same" "$out" ;; *) ok ;; esac
+with_fake; is "no program named" 2 usage
+mkdir "$work/nomise"; ln -s "$(command -v dirname)" "$work/nomise/dirname"
+run env PATH="$work/nomise" "$r/scripts/ci-exec.sh" gitleaks version; is "no mise" 2 "https://mise.jdx.dev/installing-mise.html"
+same "no mise: one line" "$(echo "$out" | wc -l | tr -d ' ')" 1
+
+# The real mise. A program of the same name on PATH must not take the place of one that is refused.
+repo; printf '#!/bin/sh\necho "another program ran"\n' > "$work/fake/jq"; chmod +x "$work/fake/jq"
+printf '\n[tools.jq]\nversion = "1.8.1"\n' >> "$r/mise.toml"
+real() { run env PATH="$PATH:$work/fake" "$r/scripts/ci-exec.sh" "$@"; }
+real jq --version; is "a program that is not locked" 2 "not in the lockfile"
+case "$out" in *"another program ran"*) no "another one was run in its place" "$out" ;; *) ok ;; esac
+# Folders of their own, so that the download happens here and is judged.
+apart() { run env MISE_DATA_DIR="$work/apart/data" MISE_CACHE_DIR="$work/apart/cache" "$r/scripts/ci-exec.sh" "$@"; }
+repo; sed 's/^checksum = "sha256:.*/checksum = "sha256:0000000000000000000000000000000000000000000000000000000000000000"/' "$kit/mise.lock" > "$r/mise.lock"
+apart gitleaks version; is "a download with another sha256" 2 "Checksum mismatch"
+repo; sed '/^checksum = /d' "$kit/mise.lock" > "$r/mise.lock"
+apart gitleaks version; is "a lock without a sha256" 2 "No lockfile checksum"
 
 covers scripts/ci-workflows.sh
 repo; stub 'exit 1'; run "$r/scripts/ci-workflows.sh"; is "no workflows" 0 "No workflows here."
@@ -256,12 +322,10 @@ for tool in actionlint zizmor; do
 done
 
 covers scripts/ci-secrets.sh
-# The real search. Its program is fetched once and shared with the kit's own cache.
-mkdir -p "$kit/.cache/ci-tools"; [ -e "$kit/.cache/.gitignore" ] || echo '*' > "$kit/.cache/.gitignore"
-tools_of() { mkdir -p "$1/.cache" && echo '*' > "$1/.cache/.gitignore" && ln -s "$kit/.cache/ci-tools" "$1/.cache/ci-tools"; }
+# The real search, with the gitleaks of mise.lock.
 # Put together now, so that no file of the kit holds something that looks like a key.
 key="gh""p_$(python3 -c 'import random, string; print("".join(random.sample(string.ascii_letters + string.digits, 36)))')"
-repo; tools_of "$r"; echo hello > "$r/a.txt"; commit one
+repo; echo hello > "$r/a.txt"; commit one
 run "$r/scripts/ci-secrets.sh"; is "no key" 0
 echo "token = \"$key\"" > "$r/a.txt"; commit key
 run "$r/scripts/ci-secrets.sh"; is "a key" 1 "looks like a key"
@@ -274,7 +338,7 @@ run "$r/scripts/ci-secrets.sh"; is "a key that was on main before this change" 0
 git -C "$r" update-ref -d refs/remotes/origin/main
 echo "$print" > "$r/.gitleaksignore"; commit ignore
 run "$r/scripts/ci-secrets.sh"; is "a fingerprint that is set aside" 0
-git clone -q --depth 1 "file://$r" "$work/shallow"; tools_of "$work/shallow"
+git clone -q --depth 1 "file://$r" "$work/shallow"
 run "$work/shallow/scripts/ci-secrets.sh"; is "a shallow clone says so" 0 "shallow clone"
 rm -rf "$work/shallow"
 stub 'exit 2'; run "$r/scripts/ci-secrets.sh"; is "a search that could not run" 2
@@ -282,7 +346,7 @@ stub 'exit 2'; run "$r/scripts/ci-secrets.sh"; is "a search that could not run" 
 covers scripts/ci-dependencies.py
 # In place of osv-scanner: each line of a file "lock" that starts with "bad" is a hole.
 repo
-cat > "$r/scripts/ci-tool.sh" <<'EOF'
+cat > "$r/scripts/ci-exec.sh" <<'EOF'
 #!/usr/bin/env python3
 import json, os, sys
 folder = sys.argv[-1]
@@ -299,7 +363,7 @@ packages = [
 print(json.dumps({"results": [{"source": {"path": os.path.realpath(lock)}, "packages": packages}]}))
 sys.exit(1 if packages else 0)
 EOF
-chmod +x "$r/scripts/ci-tool.sh"
+chmod +x "$r/scripts/ci-exec.sh"
 deps() { run python3 "$r/scripts/ci-dependencies.py"; }
 commit one; deps; is "no lock file" 0 "No new known hole"
 echo good > "$r/lock"; commit two; deps; is "no hole" 0 "No new known hole"
@@ -319,7 +383,8 @@ run "$r/scripts/ci-local.sh" --text "$work/bad.md"; is "a text that does not say
 echo x > "$r/b.txt"; run "$r/scripts/ci-local.sh"; is "work that is not committed" 0 "not committed"; rm "$r/b.txt"
 run "$r/scripts/ci-local.sh" --text "$work/none.md"; is "a text file that is not there" 2 usage
 run "$r/scripts/ci-local.sh" everything; is "a word it does not know" 2 usage
-stub 'exit 1'; commit red; run "$r/scripts/ci-local.sh" --text "$work/good.md"; is "a check that fails" 1 "CI would stop this."
+stub '[ "$2" = version ]'; commit red; run "$r/scripts/ci-local.sh" --text "$work/good.md"; is "a check that fails" 1 "CI would stop this."
+stub 'exit 2'; commit no-ahto; run "$r/scripts/ci-local.sh"; is "no ahto to be had" 2
 
 # The pull request's gate has its own cases. The template must pass it once it is filled in.
 covers scripts/ci-pr.py scripts/ci-pr-test.py
@@ -333,8 +398,9 @@ run python3 "$r/scripts/ci-pr.py" --base origin/main --text "$work/filled.md"; i
 cd "$work" || exit 1
 
 # The copy: a new project, and one that has files of its own. Its own ci-local.sh is green.
-for start in empty own; do
+for start in empty own mise; do
   rm -rf "$work/new"; mkdir "$work/new"; git -C "$work/new" init -q
+  [ $start != mise ] || printf '[tools]\n' > "$work/new/mise.toml"
   if [ $start = own ]; then
     mkdir -p "$work/new/docs" "$work/new/src" "$work/new/.github"
     echo "# Mine" > "$work/new/AGENTS.md"; echo "# Mine" > "$work/new/README.md"; echo "# Docs" > "$work/new/docs/README.md"
@@ -342,11 +408,10 @@ for start in empty own; do
   fi
   run "$kit/scripts/add-to.sh" "$work/new"; is "$start project: add-to.sh" 0
   git -C "$work/new" add -A; git -C "$work/new" commit -q -m start
-  tools_of "$work/new"
   run "$work/new/scripts/ci-local.sh"; is "$start project: its own ci-local.sh" 0 "Ready to push."
-done
-same "its own files stay" "$(cat "$work/new/AGENTS.md" "$work/new/.github/CODEOWNERS")" "# Mine
+  [ $start != own ] || same "its own files stay" "$(cat "$work/new/AGENTS.md" "$work/new/.github/CODEOWNERS")" "# Mine
 * @example"
+done
 
 # wasm/build.sh, with a cargo, a rustc and a uname that only answer
 covers wasm/build.sh
@@ -375,7 +440,7 @@ build one "Linux x86_64"; is "a build" 0 "demo: 3 bytes"
 same "writes the module" "$(cat "$to")" one
 build one "Linux x86_64" --check; is "the same bytes" 0 "the same as the committed one"
 build two "Linux x86_64" --check; is "other bytes, where they count" 1 "is not what this source builds"
-build two "Darwin arm64" --check; is "other bytes on another system" 2 "this says nothing"
+build two "Darwin arm64" --check; is "other bytes on another system" 0 "this says nothing"
 build two "Darwin arm64"; is "a build on another system says where to build" 0 "build them on Linux"
 build "in /home/sam/project" "Linux x86_64"; is "a path of the machine in a module" 1 "a path of this machine"
 build one "Linux x86_64" --fast; is "a word it does not know" 2 usage

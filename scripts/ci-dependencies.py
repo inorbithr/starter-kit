@@ -22,7 +22,7 @@ def holes(folder):
     """{(ecosystem, package, hole): (version, fixed in, lock file)} for the lock files of a folder."""
     config = os.path.join(ROOT, "osv-scanner.toml")
     done = subprocess.run(
-        [os.path.join(ROOT, "scripts", "ci-tool.sh"), "osv-scanner", "scan", "source", "--format", "json"]
+        [os.path.join(ROOT, "scripts", "ci-exec.sh"), "osv-scanner", "scan", "source", "--format", "json"]
         + (["--config", config] if os.path.exists(config) else [])
         + ["--recursive", folder],
         stdout=subprocess.PIPE,

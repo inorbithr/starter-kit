@@ -1,0 +1,66 @@
+# The programs and commands of this project, for mise (https://mise.jdx.dev).
+#   mise install      gets the programs below, checked against the sha256 sums of mise.lock
+#   mise run check    runs what CI runs
+# A version moves here and in mise.lock together. CONTRIBUTING.md of the starter kit says how.
+min_version = "2026.12.2"
+
+# A program that mise.lock has no sha256 for is not installed.
+[settings]
+lockfile = true
+locked = true
+
+[vars]
+# Java is for the specs only. Its version is written here and nowhere else.
+spec_java = "temurin-25.0.5.1+2.0.LTS"
+
+[tool_alias]
+ahto = "github:inorbithr/ahto"
+
+[tools]
+ahto = "0.2.11"
+gitleaks = "8.30.1"
+osv-scanner = "2.7.1"
+actionlint = "1.7.12"
+zizmor = "1.33.1"
+python = "3.14.11"
+node = "26.15.1"
+# kit>
+shellcheck = "0.12.0"
+java = "{{ vars.spec_java }}"
+# The compiler of the tools in wasm/. Its version stands in rust-toolchain.toml, which rustup reads.
+rust = { version = "{{ read_file(path=config_root ~ '/wasm/rust-toolchain.toml') | split(pat='channel = \"') | last | split(pat='\"') | first }}", profile = "minimal", components = "clippy,rustfmt", targets = "wasm32-unknown-unknown" }
+# <kit
+
+[tasks.check]
+description = "Run what CI runs, before you push"
+run = "scripts/ci-local.sh"
+
+[tasks.specs]
+description = "Check the TLA+ specs with TLC: [-v] [folder] [name]"
+tools = { java = "{{ vars.spec_java }}" }
+dir = "{{cwd}}"
+run = '"$MISE_PROJECT_ROOT/scripts/spec-check.sh"'
+
+[tasks.docs]
+description = "Check the links of the docs pages: [folder]"
+dir = "{{cwd}}"
+run = '"$MISE_PROJECT_ROOT/scripts/check-docs.sh"'
+
+[tasks.record]
+description = "Make the next record: prd|rfc|adr|study \"title\""
+run = "scripts/new-record.sh"
+
+# kit>
+[tasks.test]
+description = "Run the tests of the scripts"
+run = "scripts/test.sh"
+
+[tasks."tools:build"]
+description = "Build the tools of wasm/ again: [--check]"
+run = "wasm/build.sh"
+
+[tasks.add]
+description = "Copy this kit into a project: <folder>"
+dir = "{{cwd}}"
+run = '"$MISE_PROJECT_ROOT/scripts/add-to.sh"'
+# <kit

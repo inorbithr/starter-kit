@@ -1,6 +1,6 @@
 # Weekly and grouped. A version is taken only when it is 7 days old: a bad release usually shows
 # within days. Nothing merges itself.
-# By hand: the programs in ci/tools.txt. A new crate changes the compiled tools, so kit-tools stays
+# By hand: the programs in mise.toml, which Dependabot does not read (CONTRIBUTING.md). A new crate changes the compiled tools, so kit-tools stays
 # red until somebody runs wasm/build.sh on Linux x86_64 and commits the modules.
 version: 2
 updates:

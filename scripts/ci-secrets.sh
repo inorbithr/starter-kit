@@ -9,7 +9,7 @@ else
   range=HEAD
   [ "$(git rev-parse --is-shallow-repository)" = false ] || echo "This is a shallow clone, so older commits are not read."
 fi
-scripts/ci-tool.sh gitleaks git --no-banner --no-color --redact --verbose --log-opts="$range" .
+scripts/ci-exec.sh gitleaks git --no-banner --no-color --redact --verbose --log-opts="$range" .
 code=$?
 [ $code -eq 1 ] || exit $code
 cat <<'T'

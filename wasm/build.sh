@@ -45,8 +45,8 @@ for source in */src/lib.rs; do
   elif cmp -s "$built" "$to"; then
     echo "$name: $size bytes, the same as the committed one"
   elif [ "$here_is" != "Linux x86_64" ]; then
+    # Not a failure: "mise run check" has to pass on a Mac too.
     echo "$name: other bytes than the committed ones. On $here_is this says nothing: CI compares on Linux."
-    bad=2
   else
     echo "$name: tool.wasm is not what this source builds. Run wasm/build.sh and commit it."
     bad=1

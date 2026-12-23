@@ -257,7 +257,7 @@ def check_tests(files):
 # ---------------------------------------------------------------- the guards
 
 GUARDS = re.compile(
-    r"^(\.github/(workflows|actions)/|\.github/CODEOWNERS$|CODEOWNERS$|docs/CODEOWNERS$|ci/|scripts/ci-|scripts/check-"
+    r"^(\.github/(workflows|actions)/|\.github/CODEOWNERS$|CODEOWNERS$|docs/CODEOWNERS$|ci/|scripts/ci-|\.?mise\.toml$|mise\.lock$|\.config/mise/|scripts/check-"
     r"|\.ahto/term/workflows\.toml$|(.*/)?(\.gitleaks\.toml|\.gitleaksignore|osv-scanner\.toml|\.?zizmor\.yml)$)"
 )
 # Rules of linters and test runners. A new one is no loss, so only a change to one counts.

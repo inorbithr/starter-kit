@@ -8,7 +8,7 @@ A tool is a small program that answers one question about a command or a push. A
 | [test-guard](../.ahto/term/tools/test-guard/README.md) | Does it make the tests weaker? | Asks you |
 | [undo-check](../.ahto/term/tools/undo-check/README.md) | Can this command be taken back? | Asks you |
 
-Each page says what the tool catches, what it lets through and what it does not see. A tool that cries wolf is switched off within a day, so each one also ran over the last 400 changes of nine well-known open source projects, 3,599 in all:
+Each page says what the tool catches, what it lets through and what it does not see. A tool that cries wolf is switched off within a day, so each one was also run on the last 400 changes of nine well-known open source projects, 3,599 in all:
 
 - push-check had one finding, a real `dbg!` that was left behind.
 - test-guard had 17 questions, and what each one says is true. The people who wrote those changes had their reasons: this tool asks and does not stop.
@@ -72,9 +72,9 @@ A hook is a reminder and no wall: `git push --no-verify` goes around it. The sam
 
 ## Write your own
 
-You need [rustup](https://rustup.rs) and a clone of this kit. `add-to.sh` copies the built tools, not their source.
+You need a clone of this kit: `add-to.sh` copies the built tools, not their source. `mise install` in the clone gets the compiler that `wasm/rust-toolchain.toml` names, through [rustup](https://rustup.rs).
 
-Say you want a question when a push is longer than anybody reads. Make `wasm/big-push/src/lib.rs`:
+Say you want to be asked when a push is longer than anybody will read. Make `wasm/big-push/src/lib.rs`:
 
 ```rust
 //! big-push: a push that nobody reads to the end.
@@ -96,8 +96,8 @@ Then:
 3. Test and build:
 
    ```sh
-   (cd wasm && cargo test)
-   wasm/build.sh
+   (cd wasm && mise exec -- cargo test)
+   mise run tools:build
    ```
 
    ```
@@ -123,12 +123,12 @@ Then:
 
 Before you let a tool stop anything, collect ten cases that it must catch and ten that look alike and must pass. The tests of the three tools are such lists: copy one.
 
-Four things that we learned the hard way:
+Four things that writing these tools showed:
 
 - **Ask, before you stop.** A question costs a click when it is wrong. A stop costs a person's trust in the rule.
 - **Quiet beats clever.** push-check does not look for `password = "..."`. Too many examples and tests look just like it.
 - **Loops cost more than they look.** A call has 500 million units of work, and the whole body of a loop counts each time round. The first version of push-check gave up at 900 KB of diff. Moving the rare branches into functions of their own made it fit.
-- **The same compiler is not enough for the same bytes.** On Linux with an x86_64 processor, `wasm/build.sh --check` proves that the committed files come from this source, and CI runs it. The compiler is pinned, another one is refused, and no path goes into a module. On a Mac the same source gives the same functions in another order, so build there to try, and on Linux to commit to this kit.
+- **The same compiler is not enough for the same bytes.** On Linux with an x86_64 processor, `wasm/build.sh --check` proves that the committed files come from this source, and CI runs it. The compiler is pinned, another one is refused, and no path goes into a module. On a Mac the same source gives the same functions in another order, so build there to try things out, and build on Linux what you commit to this kit.
 
 ## Which language?
 
@@ -138,4 +138,4 @@ Four things that we learned the hard way:
 | The smallest file | C or Zig | A tool that compares two version numbers is 2 KB in C, 4 KB in Zig and 39 KB in Rust |
 | A question over the whole history | Go, as an ahto function | It runs inside [ahto](https://github.com/inorbithr/ahto), next to the data, and not in Ahto Term |
 
-TinyGo and AssemblyScript should work for the first kind. We have not tried them. Standard Go does not: it needs a system interface that a tool does not get.
+TinyGo and AssemblyScript should work for the first kind, but neither is tested here. Standard Go does not: it needs a system interface that a tool does not get.

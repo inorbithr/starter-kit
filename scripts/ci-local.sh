@@ -12,8 +12,10 @@ elif [ $# -gt 0 ]; then
   exit 2
 fi
 [ -z "$(git status --porcelain)" ] || echo "You have changes that are not committed. CI will not see them."
+# Without mise, or with a program that cannot be checked, nothing below would say anything true.
+scripts/ci-exec.sh ahto version >/dev/null || exit 2
 bad=0
-scripts/ci-tool.sh ahto check run || bad=1
+scripts/ci-exec.sh ahto check run || bad=1
 base=$(scripts/ci-base.sh)
 if [ -z "$base" ]; then
   echo "Nothing to compare with, so the pull request's text, tests and guards were not looked at."

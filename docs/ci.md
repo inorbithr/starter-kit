@@ -1,6 +1,6 @@
 # CI
 
-Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). A check that passed on the same files before does not run again. All of it ends in one job, `gate`.
+Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). [ahto](https://github.com/inorbithr/ahto), which CI downloads, plans and runs them. A check that passed on the same files before does not run again. All of it ends in one job, `gate`.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,13 @@ Each row was run on a very small project on Linux, outside GitHub. Any other lan
 scripts/ci-local.sh
 ```
 
-It needs git, curl, Python 3.9 or newer, and your language's own tools. It downloads the other programs into `.cache/` and runs one only when its sha256 matches [`ci/tools.txt`](../ci/tools.txt), and later only while the file in `.cache/` is still the one that was checked. On Windows use WSL.
+It needs git, curl, [mise](https://mise.jdx.dev/installing-mise.html) 2026.12.2 or newer, and your language's own tools. In a fresh clone, `mise install` gets the programs of the project's [`mise.toml`](../mise.toml), and `mise run check` is this command. `ci-local.sh` also works alone: it asks mise for each program when a check needs it.
+
+Without mise it says one line with where to get it and ends with 2. You can still write records with `scripts/new-record.sh`, check them with `scripts/check-atlas.sh` and the links with `scripts/check-docs.sh`, and break specs with `scripts/spec-check.sh` if you have Java 11 or newer. CI runs all checks for you.
+
+**What is checked, and when.** mise checks a download against the sha256 in `mise.lock` when it installs a program, and CI refuses one that has none there. It does not read the installed file again before each run. Somebody who can write into mise's folder on your machine can change what runs.
+
+The lock holds sums for Linux and macOS, x86_64 and arm64. It holds none for Windows, and the scripts were not run there. Use WSL.
 
 **4. Open a pull request.** Its text needs a part that says what you ran (the template has the heading):
 
@@ -66,17 +72,18 @@ The second line is needed because this pull request adds the workflows.
 | File | What it does | Change it when |
 |---|---|---|
 | `ci/checks.json` | The checks, and the files each one reads | You add or change a command |
-| `ci/tools.txt` | Versions and sha256 of the downloaded programs | You move to a newer version |
+| `mise.toml`, `mise.lock` | The programs and their versions, the commands, and the sha256 of each download | You move to a newer version |
 | `.github/workflows/ci.yml` | The three jobs | Your setup differs (see below) |
-| `.github/workflows/security.yml` | Once a day: known holes and keys in all of history | You want another hour |
+| `.github/workflows/security.yml` | Once a day: packages with known security holes, and keys anywhere in the history | You want another hour |
 | `scripts/ci-local.sh` | The same checks on your machine | Rarely |
 | `scripts/ci-pr.py`, `ci-pr-test.py` | The pull request's text, tests and guards, and their cases | A gate judges wrongly |
 | `scripts/ci-secrets.sh`, `ci-dependencies.py`, `ci-workflows.sh`, `ci-merge-markers.sh` | One check each | Rarely |
-| `scripts/ci-base.sh`, `ci-tool.sh` | Which commit to compare with, and how programs are fetched | Rarely |
+| `scripts/ci-base.sh`, `ci-exec.sh` | Which commit to compare with, and how a program of `mise.toml` is run | Rarely |
 
 Things you may need to change:
 
-- **Another setup.** `ci.yml` sets up Go, Node and Python only when a check that will run `needs` them. It uses `npm ci` and `requirements.txt`. For pnpm, yarn or an editable Python install, change that step. For another toolchain, give the check `"needs": ["java"]` and add a step with `if: steps.plan.outputs.need_java == 'true'`.
+- **Another setup.** `ci.yml` gets a program or language only when a check that will run `needs` it: from mise when `mise.toml` names it, and Go from your `go.mod`. It uses `npm ci` and `requirements.txt`. For pnpm, yarn or an editable Python install, change that step. For another toolchain, add it to `mise.toml`, run `mise lock` and give the check `"needs": ["java"]`.
+- **Your own `mise.toml`.** `add-to.sh` leaves it alone and writes the kit's programs and commands into `.config/mise/conf.d/starter-kit.toml`, with their sums in `.config/mise/mise.lock`. mise reads both files. Where both name the same program or task, yours wins. CI and these scripts refuse a program that has no sum in the lock.
 - **No `atlas/`.** Delete the `records` line. It fails without the folder, and also on records that do not follow this kit's templates.
 - **Variables.** A check gets a cleaned environment with no tokens or passwords. Name each variable of your own in `env`.
 - **Inputs.** A stored pass is reused while the check's `inputs` are unchanged. If a test reads a `.md` file, something in `docs/`, or a toolchain version that no input holds, add it to the inputs.
@@ -91,12 +98,12 @@ The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` w
 | Check | How to go on |
 |---|---|
 | `secrets` | Replace the key, then take the commit out of the branch. A false find goes into `.gitleaksignore` |
-| `dependencies` | Take a version without the hole, or say why it cannot hurt in `osv-scanner.toml` |
+| `dependencies` | Take a version without the security hole, or say why it cannot hurt in `osv-scanner.toml` |
 | `text` | Add the `## Tested` part |
 | `tests`: a test was removed, skipped or emptied | Put it back, or add a line `Tests: why` to the text |
 | `guards`: something that decides whether a pull request passes was changed | Take it out, or add a line `Guards: why` |
 
-`text`, `tests` and `guards` read words and patterns, so they can be wrong. We ran them on 300 merged changes from each of 10 public projects (2684 changes by people):
+`text`, `tests` and `guards` read words and patterns, so they can be wrong. They were run on 300 merged changes from each of 10 public projects (2684 changes by people):
 
 - `tests` stopped 43 of them (1.6%). By a reading of commit subjects and samples, these did remove, skip or replace tests. It asks for one line.
 - `guards` stopped about 268 (10%). They did change CI or lint settings, though most weakened nothing. A change that only moves a pinned version does not count.
@@ -105,7 +112,7 @@ The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` w
 
 ## Why all tests run
 
-`ahto check affected` can pick the tests a change reaches. The kit does not use it. We broke one function at a time in real projects and asked it which tests to run:
+`ahto check affected` can pick the tests a change reaches. The kit does not use it. In real projects, one function at a time was broken and the command was asked which tests to run:
 
 | Project | Language | Breaks that made a test fail | Answers that left a failing test out | Of those, no test picked at all |
 |---|---|---|---|---|
@@ -127,8 +134,8 @@ In a bigger repository `checks` takes as long as your slowest checks take. In a 
 
 - A public repository pays nothing for GitHub's standard runners.
 - A private repository uses your plan's minutes. GitHub rounds each job up to a whole minute, so a run is at least 3 minutes, plus your tests. The daily run is at least 1 minute a day.
-- This kit's own first run on GitHub: `checks` took 10 seconds and `gate` 3, with no language to set up. Your setup and tests come on top.
-- On your machine, for a small Go project on Linux: the first run took about 8 seconds with downloads, and under 0.1 seconds with nothing changed.
+- A run of this kit before it used mise: `checks` took 32 seconds and `macos` 27. With mise the programs that a check needs are downloaded in each run. That time has not been measured on GitHub yet.
+- On your machine, a run with nothing changed takes well under a second.
 
 No account or key is needed. `dependencies` sends package names and versions to osv.dev.
 

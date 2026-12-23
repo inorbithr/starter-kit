@@ -35,8 +35,8 @@ else
   echo "Nothing was checked: this project has no $what command in ci/checks.json yet."
   exit 0
 fi
-echo "This looks like a $kind project, and ci/checks.json has no $what command for it yet."
-echo "Put this line there in place of the one named \"$what\", or delete that line if you need no $what:"
+echo "This looks like a $kind project: put your $what command into ci/checks.json or delete the check \"$what\". Red until then."
+echo "The line to put there in place of it:"
 echo
 printf "%s\n" "    {\"name\": \"$what\", \"run\": \"$run\", \"inputs\": [\"@code\"], \"needs\": [\"$need\"]},"
 exit 1
