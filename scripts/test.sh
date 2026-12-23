@@ -115,5 +115,12 @@ if command -v node > /dev/null; then
   case "$(tool push-check diff="$push")" in *'"ok": true'*"ends with 0") ok ;; *) no "the project's own rules" "$(tool push-check diff="$push")" ;; esac
 fi
 
+# spec-check.sh, as far as it goes without Java
+mkdir "$work/bin"; printf '#!/bin/sh\necho "java version \\"1.8.0_1\\"" >&2\n' > "$work/bin/java"; chmod +x "$work/bin/java"
+spec() { (PATH="$work/bin:$PATH" "$kit/scripts/spec-check.sh" "$@" 2>&1; echo "ends with $?"); }
+case "$(spec "$kit/examples/breadbox")" in *"Java 11 or newer"*"ends with 2") ok ;; *) no "an old Java" "$(spec "$kit/examples/breadbox")" ;; esac
+same "no specs" "$(spec "$work/mine")" "specs: none here, nothing to check
+ends with 0"
+
 echo "scripts: $passed passed, $failed failed"
 [ "$failed" = 0 ]

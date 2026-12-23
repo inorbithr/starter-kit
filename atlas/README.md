@@ -9,7 +9,9 @@ The project's memory: what was asked, what was decided and why, as people though
 | `adr/` | A decision was made that somebody could undo by mistake | [example](https://github.com/inorbithr/starter-kit/blob/main/examples/breadbox/atlas/adr/0001-reminders-go-out-by-e-mail.md) |
 | `studies/` | Something was measured or tried out | [example](https://github.com/inorbithr/starter-kit/blob/main/examples/breadbox/atlas/studies/0001-how-long-do-500-reminders-take.md) |
 
-A small fix needs no record.
+A small fix needs no record. How the project works now stands in `docs/` and is changed with the code; here stands why.
+
+`specs/` holds something else: [small models](specs/README.md) of steps that must not go wrong, which a program checks.
 
 ## Write one
 

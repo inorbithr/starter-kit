@@ -22,7 +22,7 @@ add() {
 }
 # What git knows, without what is about the kit itself: its README, license, docs and examples.
 git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh \
-  scripts/new-record.sh scripts/run-tool.mjs | {
+  scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh | {
   while IFS= read -r f; do add "$f"; done
   echo
   echo "$copied copied, $kept left alone."

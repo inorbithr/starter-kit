@@ -36,6 +36,16 @@ The second run starts with arrow 6. The job had stopped too early to know what i
 
 If the job dies between 2 and 3, that one customer gets no reminder. We prefer that to sending it twice.
 
+## Why the row comes first
+
+Our first idea was the other way round: send, then write the row. It looked safer, because nobody is forgotten. We wrote both orders down as a small model, [Reminder.tla](../specs/Reminder.tla), and let the checker try every way in which the steps can follow each other. It broke `NeverTwice` in three steps:
+
+1. The job sends the e-mail for order 1204.
+2. The job stops before it writes the row.
+3. The job starts again, finds no row for 1204, and sends the e-mail again.
+
+With the row first, `NeverTwice` holds in all 37 states. The price has a name too: `NobodyForgotten` breaks, and the model keeps that as a known gap. The three steps are now the test `test_crash_between_the_two_steps`.
+
 ## Other ways
 
 - **Send it when the order is made, for later.** The mail service can wait and send. No job at all, but a cancelled order would still get its reminder, because we can not call it back.
@@ -58,7 +68,7 @@ The way back: set `REMINDERS=off`. It works from the next morning, and no data h
 
 ## How it is tested
 
-The four tests named in the PRD, and one that ends the job between step 2 and 3 and runs it again.
+The four tests named in the PRD, and `test_crash_between_the_two_steps`, which ends the job between its two steps and runs it again.
 
 ## Not proven
 

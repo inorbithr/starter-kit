@@ -13,3 +13,6 @@
 
 # What Rust builds
 target/
+
+# What Python writes
+__pycache__/
