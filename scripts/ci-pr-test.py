@@ -115,8 +115,72 @@ TESTS_GOOD = {
     "a setup function changed": [
         ("test_a.py", "test_a.py", "def setup():\n    x = 1\n\n" + PY_ADD, "def setup():\n    x = 2\n\n" + PY_ADD)
     ],
+    # The ones below are shapes of real changes the script once stopped by mistake.
+    "checks moved into a Go helper that gets t": [
+        ("cart_test.go", "cart_test.go", GO + GO_ADD, GO + "func TestAdd(t *testing.T) {\n\t_, err := add()\n\twantSum(err, t)\n}\n")
+    ],
+    "XCTest moved to Swift Testing": [
+        (
+            "CartTests.swift",
+            "CartTests.swift",
+            "final class CartTests: XCTestCase {\n  func testAdd() {\n    XCTAssertEqual(add(1, 2), 3)\n  }\n\n  func testEmpty() {\n    XCTAssertEqual(total([]), 0)\n  }\n}\n",
+            "@Suite struct CartTests {\n  @Test func testAdd() {\n    #expect(add(1, 2) == 3)\n  }\n\n  @Test\n  func empty() {\n    #expect(total([]) == 0)\n  }\n}\n",
+        )
+    ],
+    "XCTest moved to a Swift Testing table over several lines": [
+        (
+            "CaseTests.swift",
+            "CaseTests.swift",
+            "final class CaseTests: XCTestCase {\n  func testOne() {\n    XCTAssertEqual(snake(a), x)\n  }\n\n  func testTwo() {\n    XCTAssertEqual(snake(b), y)\n  }\n}\n",
+            "@Suite struct CaseTests {\n  @Test(\n    arguments: [\n      (a, x),\n      (b, y),\n    ]\n  )\n  func snakeCase(_ input: String, _ want: String) {\n    #expect(snake(input) == want)\n  }\n}\n",
+        )
+    ],
+    "a test project file deleted": [("test/Cart.Tests/Cart.Tests.csproj", None, "<Project />\n", "")],
+    "a helper that skips without its tool": [
+        (
+            "cart_test.go",
+            "cart_test.go",
+            GO + GO_ADD,
+            GO + 'func needTool(t *testing.T) {\n\tif _, err := exec.LookPath("tool"); err != nil {\n\t\tt.Skip("no tool")\n\t}\n}\n\n' + GO_ADD,
+        )
+    ],
+    "a new file whose helper skips": [
+        (None, "soak_test.go", "", GO + 'func addr(t *testing.T) string {\n\tt.Skip("no address")\n\treturn ""\n}\n\n' + GO_ADD)
+    ],
+    "a placeholder check replaced by a comment": [
+        (
+            "ATests.cs",
+            "ATests.cs",
+            '[Fact]\npublic void NothingEscapes()\n{\n    log.Write(x);\n    Assert.True(true, "No exception");\n}\n',
+            "[Fact]\npublic void NothingEscapes()\n{\n    log.Write(x);\n    // no exception is the check\n}\n",
+        )
+    ],
 }
 TESTS_BAD = {
+    "a Ruby test skipped on an error": [
+        (
+            "a_test.rb",
+            "a_test.rb",
+            "  it 'adds' do\n    assert_equal 3, add\n  end\n",
+            "  it 'adds' do\n    assert_equal 3, add\n  rescue LintError => e\n    skip e.message\n  end\n",
+        )
+    ],
+    "a Swift Testing test removed": [
+        (
+            "CartTests.swift",
+            "CartTests.swift",
+            "@Test\nfunc adds() {\n  #expect(add(1, 2) == 3)\n}\n\n@Test\nfunc empty() {\n  #expect(total([]) == 0)\n}\n",
+            "@Test\nfunc adds() {\n  #expect(add(1, 2) == 3)\n}\n",
+        )
+    ],
+    "a Go setup that now always skips": [
+        (
+            "cart_test.go",
+            "cart_test.go",
+            GO + "func setup(t *testing.T) {\n}\n\n" + GO_ADD,
+            GO + 'func setup(t *testing.T) {\n\tt.Skip("broken")\n}\n\n' + GO_ADD,
+        )
+    ],
     "a Go test removed": [("cart_test.go", "cart_test.go", GO + GO_ADD + GO_EMPTY, GO + GO_ADD)],
     "a Rust test removed": [("src/cart.rs", "src/cart.rs", RS + RS_ADD + RS_EMPTY + "}\n", RS + RS_ADD + "}\n")],
     "a test file deleted": [("tests/test_cart.py", None, PY_ADD + PY_EMPTY, "")],
@@ -211,6 +275,20 @@ def main():
                     note = "is right now: take it out of KNOWN" if right else f"must be {'stopped' if stop else 'let through'}"
                     wrong.append(f"{gate}/{name}: {note}. It said: {said}")
         print(f"{gate}: {len(good)} good cases, {alarms[gate]} false alarms; {len(bad)} bad cases, {missed[gate]} missed")
+
+    # A step that only moves to another version is no change to what is checked.
+    sha, other, step = "a" * 40, "b" * 40, "steps:\n  - uses: actions/checkout@{} # {}\n  - run: make test\n"
+    old = step.format(sha, "v4")
+    for name, new, want in (
+        ("a newer commit of the same step", step.format(other, "v5"), True),
+        ("a tag instead of a commit", step.format("v5", "v5"), False),
+        ("another step", old.replace("actions/checkout", "someone/checkout"), False),
+        ("a command changed too", step.format(other, "v5").replace("make test", "true"), False),
+        ("a step dropped", old.replace("  - run: make test\n", ""), False),
+    ):
+        count += 1
+        if pr.only_pins_moved(old, new) != want:
+            wrong.append(f"pins/{name}: must be {'let through' if want else 'stopped'}")
 
     # The lines that explain, and the lock files.
     for text, word, want in (

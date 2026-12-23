@@ -74,16 +74,19 @@ def check_text(text):
 
 
 class Language:
-    def __init__(self, files, name, skip, mark=None, inside=None):
+    def __init__(self, files, name, skip, mark=None, inside=None, passes=None, guarded=False, wraps=None):
         self.files = re.compile(files)
         self.name = re.compile(name)  # a line that starts a test; the group is its name
         self.skip = re.compile(skip)  # switches a test off
         self.mark = mark and re.compile(mark)  # must stand above the name for it to be a test
         self.inside = inside and re.compile(inside)  # one test that holds several cases
+        self.passes = passes and re.compile(passes)  # hands the test to a helper, which may do the checking
+        self.wraps = wraps and re.compile(wraps)  # an annotation that may run over several lines
+        self.guarded = guarded  # a skip right under an "if" only skips where it cannot run
 
 
 LANGUAGES = [
-    Language(r"_test\.go$", r"^func ((?:Test|Fuzz|Example)(?!Main\b)\w*)\(", r"\bt\.Skip(?:f|Now)?\(", inside=r"\bt\.Run\("),
+    Language(r"_test\.go$", r"^func ((?:Test|Fuzz|Example)(?!Main\b)\w*)\(", r"\bt\.Skip(?:f|Now)?\(", inside=r"\bt\.Run\(", passes=r"(?<!func )\b\w+\((?:[^()]*, ?)?t[,)]", guarded=True),
     Language(r"\.rs$", r"^\s*(?:pub )?(?:async )?fn (\w+)", r"^\s*#\[ignore", r"#\[(?:\w+::)*(?:test|rstest|test_case|quickcheck|wasm_bindgen_test)\b", r"#\[(?:case|test_case)\b"),
     Language(r"\.py$", r"^\s*(?:async )?def (test_?\w*)\(", r"mark\.(?:skip|xfail)|\bskip(?:If|Unless|Test)?\(|unittest\.(?:skip|expectedFailure)", inside=r"parametrize|subTest\("),
     Language(
@@ -94,7 +97,14 @@ LANGUAGES = [
     ),
     Language(r"\.(?:java|kt|kts|groovy|scala)$", r"^\s*(?:(?:public|private|protected|internal|final|suspend|static) )*(?:void|fun|def) (`[^`]+`|\w+)\s*\(", r"@(?:Disabled|Ignore)\b", r"@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|Property)\b", r"@(?:ValueSource|CsvSource|MethodSource)"),
     Language(r"\.cs$", r"^\s*public (?:async )?[\w<>]+ (\w+)\s*\(", r"\[Ignore\b|\bSkip\s*=", r"\[(?:\w+, ?)*(?:Fact|Theory|Test|TestCase|TestMethod|DataTestMethod)\b", r"\[(?:InlineData|TestCase|DataRow)"),
-    Language(r"\.swift$", r"^\s*(?:@Test.*)?\bfunc (test\w*)\(|^\s*@Test.*\bfunc (\w+|`[^`]+`)\(", r"XCTSkip|\.disabled\("),
+    Language(
+        r"\.swift$",
+        r"^\s*(?:(?:@[\w.]+(?:\(.*?\))?|public|private|internal|fileprivate|static|mutating|override|final|nonisolated)\s+)*func (\w+|`[^`]+`)\s*\(",
+        r"XCTSkip|\.disabled\(",
+        mark=r"@Test\b|\bfunc test",
+        inside=r"\barguments:",
+        wraps=r"@Test\(",
+    ),
     Language(r"\.rb$", r"""^\s*(?:it|specify|test|xit) (["'].*?["'])|^\s*def (test_\w+)""", r"^\s*(?:xit|xdescribe|skip|pending)\b"),
     Language(r"\.php$", r"^\s*(?:public )?function (test\w*)\(", r"markTest(?:Skipped|Incomplete)"),
     Language(r"\.exs$", r"""^\s*test (".*?")""", r"@(?:tag|moduletag) :?skip"),
@@ -114,14 +124,35 @@ ASSERT = re.compile(
 )
 HOLLOW = re.compile(
     r"assert\s+(?:True|1)\s*$|assert!\(\s*true\s*\)|assert(?:True)?\(\s*(?:true|1)\s*\)|assert_eq!\(\s*(\w+),\s*\1\s*\)"
+    r"|assert\.true\(\s*true\s*,[^;]*\)"
     r"|expect\(\s*(true|1)\s*\)\.to(?:Be|Equal|BeTruthy)\(\s*(?:true|1)?\s*\)|assert\.(?:True|ok)\((?:t, ?)?true\)",
     re.I,
 )
-COMMENT = re.compile(r"^\s*(?://(?! ?Output:)|#(?!\[| ?output:)|\*|/\*)")
+# "#expect(" and "#require(" are Swift's checks, not comments.
+COMMENT = re.compile(r"^\s*(?://(?! ?Output:)|#(?!\[| ?output:|expect\(|require\()|\*|/\*)")
+# Files that sit beside tests but hold none: deleting one takes no test away.
+NOT_TESTS = re.compile(r"\.(?:\w*proj|sln|props|json|xml|ya?ml|toml|md|txt|snap|lock|config|sh)$")
 
 
 def language(path):
     return next((lang for lang in LANGUAGES if path and lang.files.search(path)), None)
+
+
+def one_line(start, text):
+    """An annotation written over several lines, put on one, so that it stays with its test."""
+    done, out = 0, []
+    for found in start.finditer(text):
+        if found.start() < done:
+            continue
+        depth, end = 0, found.end() - 1
+        while end < len(text):
+            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            end += 1
+            if not depth:
+                break
+        out += [text[done : found.start()], text[found.start() : end].replace("\n", " ")]
+        done = end
+    return "".join(out) + text[done:]
 
 
 def read_tests(path, text):
@@ -129,6 +160,8 @@ def read_tests(path, text):
     lang = language(path)
     if lang is None:
         return {}, 0, 0
+    if lang.wraps:
+        text = one_line(lang.wraps, text)
     lines = text.split("\n")
     starts = []
     for i, line in enumerate(lines):
@@ -148,7 +181,7 @@ def read_tests(path, text):
         # A test ends where something starts that is not further in than the test itself.
         for j in range(first + 1, end):
             line = lines[j]
-            if line.strip() and len(line) - len(line.lstrip()) <= indent and not re.match(r"\s*[)\]}{]", line):
+            if line.strip() and len(line) - len(line.lstrip()) <= indent and not re.match(r"\s*(?:[)\]}{]|(?:rescue|ensure)\b)", line):
                 end = j
                 break
         block = lines[top:end]
@@ -159,9 +192,19 @@ def read_tests(path, text):
         rest = [lines[first][lang.name.search(lines[first]).end() :]] + [
             x for j, x in enumerate(lines[top:end], top) if j != first and not COMMENT.match(x)
         ]
-        tests[name] = (off, any(ASSERT.search(HOLLOW.sub("", x)) for x in rest))
-    outside = [x for i, x in enumerate(lines) if i not in covered and not COMMENT.match(x)]
-    off = sum(1 for x in outside if lang.skip.search(x)) if tests else 0
+        checks = any(ASSERT.search(HOLLOW.sub("", x)) or (lang.passes and lang.passes.search(x)) for x in rest)
+        # XCTest wants "testAdd", Swift Testing writes "add": the same test under both.
+        if path.endswith(".swift"):
+            name = re.sub(r"^test_?(?=.)", "", name)
+            name = name[0].lower() + name[1:]
+        tests[name] = (off, checks)
+    off, above = 0, ""
+    for i, x in enumerate(lines):
+        if not x.strip() or COMMENT.match(x):
+            continue
+        if tests and i not in covered and lang.skip.search(x) and not (lang.guarded and re.match(r"\s*(?:\} else )?if\b", above)):
+            off += 1
+        above = x
     if lang is JAVASCRIPT:
         off += sum(1 for x in lines if ONLY.search(x))
     cases = sum(len(lang.inside.findall(x)) for x in lines) if lang.inside else 0
@@ -196,9 +239,9 @@ def check_tests(files):
         for name in now:
             if name not in was:
                 added[name] += 1
-        if now_off > was_off:
+        if old and now_off > was_off:  # a new file takes no test away
             found.append(f"{new}: a line switches off tests of the whole file")
-        if new is None and not was and TEST_FILE.search(old):
+        if new is None and not was and TEST_FILE.search(old) and not NOT_TESTS.search(old):
             found.append(f"{old}: the test file was deleted")
     lost = removed - added  # a test that only moved to another file is in both
     fresh = sum((added - removed).values())
@@ -243,6 +286,22 @@ def check_guards(changed):
         if any(GUARDS.search(path) for path in (old, new) if path) or (old and RULES.search(old)):
             hits.append(new or old)
     return sorted(set(hits))
+
+
+# A line that says which version of somebody else's step or hook is used.
+PIN = re.compile(r"^(\s*(?:-\s*)?(?:uses:\s*[^@\s]+@|rev:\s*))(\S+)[ \t]*(?:#.*)?$", re.M)
+
+
+def only_pins_moved(before, after):
+    """The two differ in nothing but which version of the same steps they use.
+
+    A step pinned to a commit stays pinned to a commit: going back to a tag is a change.
+    """
+
+    def shape(text):
+        return PIN.sub(lambda m: m[1] + ("<commit>" if re.fullmatch(r"[0-9a-f]{40}", m[2]) else "<name>"), text)
+
+    return before != after and shape(before) == shape(after)
 
 
 def lone_locks(changed):
@@ -330,6 +389,12 @@ def main():
             bad += 1
 
     guards = check_guards(changed)
+    pins = {
+        new for old, new in changed
+        if old == new and new in guards and new.startswith((".github/", ".pre-commit"))
+        and only_pins_moved(content(base, old), content("HEAD", new))
+    }
+    guards = [path for path in guards if path not in pins]
     if guards:
         why = reason(text or "", "guards?")
         say(
