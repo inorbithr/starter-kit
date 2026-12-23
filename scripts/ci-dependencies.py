@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa  (part of the CI kit: your project's lint rules are not asked about it)
 """Fails when a change brings in a dependency with a known hole.
 
 It compares the lock files before and after the change, so a hole that was there already

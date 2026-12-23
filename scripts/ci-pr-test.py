@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa  (part of the CI kit: your project's lint rules are not asked about it)
 """The cases scripts/ci-pr.py is tried on: what must pass, and what must be stopped.
 
 Every case is made up. A case under KNOWN is one the script gets wrong. It is here so that

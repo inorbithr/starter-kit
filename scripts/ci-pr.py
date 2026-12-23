@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa  (part of the CI kit: your project's lint rules are not asked about it)
 """Looks at a pull request itself: three things that a green test run does not show.
 
   text    the text says what was tested and how
