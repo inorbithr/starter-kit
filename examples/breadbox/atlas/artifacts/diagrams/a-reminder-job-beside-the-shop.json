@@ -1,0 +1,125 @@
+{
+  "artifact": "art-53548b0842350133d99d",
+  "edges": [
+    {
+      "from": "timer",
+      "label": "starts",
+      "style": "event",
+      "to": "job"
+    },
+    {
+      "from": "orders",
+      "label": "open today",
+      "style": "data",
+      "to": "job"
+    },
+    {
+      "from": "job",
+      "label": "writes first",
+      "style": "data",
+      "to": "sent"
+    },
+    {
+      "from": "job",
+      "label": "then sends",
+      "style": "call",
+      "to": "mail"
+    },
+    {
+      "from": "mail",
+      "label": "e-mail",
+      "style": "flow",
+      "to": "customer"
+    },
+    {
+      "from": "customer",
+      "label": "turns off",
+      "style": "flow",
+      "to": "shop"
+    },
+    {
+      "from": "shop",
+      "label": "remembers",
+      "style": "data",
+      "to": "orders"
+    }
+  ],
+  "height": 306,
+  "kind": "diagram",
+  "nodes": [
+    {
+      "detail": "every day at 5:30",
+      "h": 60,
+      "id": "timer",
+      "kind": "queue",
+      "name": "Timer",
+      "w": 150,
+      "x": 20,
+      "y": 120
+    },
+    {
+      "detail": "one for each open order",
+      "h": 60,
+      "id": "job",
+      "kind": "app",
+      "name": "Reminder job",
+      "state": "new",
+      "w": 180,
+      "x": 250,
+      "y": 120
+    },
+    {
+      "detail": "open or cancelled",
+      "h": 60,
+      "id": "orders",
+      "kind": "db",
+      "name": "orders",
+      "w": 180,
+      "x": 250,
+      "y": 20
+    },
+    {
+      "detail": "each order once",
+      "h": 60,
+      "id": "sent",
+      "kind": "db",
+      "name": "reminders",
+      "state": "new",
+      "w": 180,
+      "x": 250,
+      "y": 230
+    },
+    {
+      "h": 60,
+      "id": "mail",
+      "kind": "cloud",
+      "name": "Mail service",
+      "w": 150,
+      "x": 520,
+      "y": 120
+    },
+    {
+      "h": 60,
+      "id": "customer",
+      "kind": "person",
+      "name": "Customer",
+      "w": 130,
+      "x": 750,
+      "y": 120
+    },
+    {
+      "detail": "turn reminders off",
+      "h": 60,
+      "id": "shop",
+      "kind": "web",
+      "name": "Shop",
+      "state": "changed",
+      "w": 150,
+      "x": 520,
+      "y": 20
+    }
+  ],
+  "text": "Timer (every day at 5:30)\nReminder job (one for each open order) (new)\norders (open or cancelled)\nreminders (each order once) (new)\nMail service\nCustomer\nShop (turn reminders off) (changed)\nTimer → Reminder job: starts\norders → Reminder job: open today\nReminder job → reminders: writes first\nReminder job → Mail service: then sends\nMail service → Customer: e-mail\nCustomer → Shop: turns off\nShop → orders: remembers",
+  "title": "Breadbox: a reminder job beside the shop",
+  "width": 896
+}

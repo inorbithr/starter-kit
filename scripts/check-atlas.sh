@@ -65,6 +65,14 @@ front {
   else if (!code && line ~ /^## /) { close_must(); section = trim(substr(line, 4)); seen[section] = 1; next }
   else if (!code && line ~ /^Diagram: /) { if (diagram == "") diagram = substr(line, 10); next }
   if (trim(line) == "") next
+  if (!code) {
+    left = line
+    while (match(left, /\]\([^)]+\)/)) {
+      link = substr(left, RSTART + 2, RLENGTH - 3)
+      if (substr(left, 1, RSTART) ~ /!\[[^]]*\]$/) shown[link] = 1
+      left = substr(left, RSTART + RLENGTH)
+    }
+  }
   if (section != "") filled[section] = 1
   if (code) next
   if (strict && line ~ /\*\*\.\.\.\*\*|\*\* \.\.\.|Check: \.\.\.$/) complain("\"...\" in \"" section "\" is still from the template")
@@ -98,7 +106,13 @@ END {
   if (diagram == "") complain("the Diagram line is missing")
   else if (diagram == "below") { if (!drawn) complain("\"Diagram: below\", but there is no Mermaid drawing") }
   else if (diagram == "none, not drawn yet") { if (strict) complain("draw it, or say on the Diagram line why there is nothing to draw") }
-  else if (diagram !~ /^(none, .|art-[0-9a-f]+|!\[.*\]\(.+\))/) complain("the Diagram line names no picture and gives no reason")
+  else if (diagram ~ /^none, ./) { }
+  else if (match(diagram, /[^] ()[]+[.](svg|png|webp)/)) {
+    picture = substr(diagram, RSTART, RLENGTH)
+    if (!shown[picture]) complain("the diagram is named but not shown: add ![what it shows](" picture ") to the text")
+  }
+  else if (diagram ~ /art-[0-9a-f]+/) complain("nobody outside your Ahto Term can open an art- id alone: export it into atlas/artifacts/diagrams and name the .svg")
+  else complain("the Diagram line names no picture and gives no reason")
 }'
 
 for kind in prd rfc adr studies; do
@@ -119,6 +133,12 @@ for kind in prd rfc adr studies; do
     wrong=$(awk -v file="$f" -v number="$number" -v strict="$strict" -v allowed="$(statuses "$kind")" -v needs="$(sections "$kind")" "$look" "$f")
     [ -z "$wrong" ] || { echo "$wrong" | sed 's/^/  /'; bad=1; }
 
+    # A link to a file of this project leads somewhere.
+    # shellcheck disable=SC2013,SC2016 # links have no spaces; the backticks are Markdown's
+    for link in $(sed 's/`[^`]*`//g' "$f" | grep -o ']([^) ]*)' | sed 's/^](//;s/)$//;s/#.*//' | grep -v ':' | sort -u); do
+      [ -e "$(dirname "$f")/$link" ] || say "$f: the link $link leads nowhere"
+    done
+
     # A record that takes the place of another one, and the other way round.
     before=$(field "$f" replaces)
     after=$(field "$f" replaced-by)
@@ -136,6 +156,17 @@ for kind in prd rfc adr studies; do
     if [ "$status" = replaced ] && [ "${after:-none}" = none ]; then say "$f: the status is replaced, but 'replaced-by:' names no record"; fi
     if [ "$status" != replaced ] && [ "${after:-none}" != none ]; then say "$f: 'replaced-by:' names a record, so the status must be replaced"; fi
   done
+done
+
+# A saved diagram is a picture and the .json it can be changed from, and some record shows it.
+for f in atlas/artifacts/diagrams/*; do
+  [ -f "$f" ] || continue
+  name=$(basename "$f")
+  case "$name" in
+    *.svg) [ -e "${f%.svg}.json" ] || say "$f: ${name%.svg}.json is missing beside it, so nobody can change the diagram" ;;
+    *.json) [ -e "${f%.json}.svg" ] || say "$f: ${name%.json}.svg is missing beside it, so nobody sees the diagram" ;;
+  esac
+  grep -qsF "/${name%.*}.svg" atlas/prd/*.md atlas/rfc/*.md atlas/adr/*.md atlas/studies/*.md || say "$f: no record shows this diagram"
 done
 if [ "$bad" = 0 ]; then echo "atlas: records checked: $count, all good"; else echo "atlas: please fix the lines above"; fi
 exit "$bad"

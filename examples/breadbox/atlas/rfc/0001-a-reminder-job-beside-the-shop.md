@@ -12,7 +12,7 @@ pulls: ["https://example.com/breadbox/pull/58"]
 
 # A reminder job beside the shop
 
-Diagram: below
+Diagram: ../artifacts/diagrams/a-reminder-job-beside-the-shop.svg
 
 ## In short
 
@@ -24,20 +24,13 @@ Customers forget orders, and nothing in the shop reminds them. We add one small 
 
 ## Proposal
 
-```mermaid
-flowchart LR
-    timer[Timer, 5:30] --> job[Reminder job]
-    job -->|open orders for today| orders[(orders)]
-    job -->|writes a row first| sent[(reminders)]
-    job -->|then sends| mail[Mail service]
-    mail --> customer[Customer]
-    customer -->|turn off| shop[Shop]
-    shop -->|no more reminders| orders
-```
+![A timer starts the reminder job. The job reads the open orders, writes each one into the table reminders, and only then sends the e-mail. The customer can turn reminders off in the shop.](../artifacts/diagrams/a-reminder-job-beside-the-shop.svg)
 
 1. The job reads today's orders that are open and whose customer wants reminders (M3, M4).
 2. For each one it adds a row to `reminders`. The order's number is unique there, so a second run can not add it again (M2).
 3. Only then it sends the e-mail, and writes the time into the row.
+
+![The first run adds order 1204 and sends one e-mail. The second run tries to add it again, and the table says that it is there already.](../artifacts/diagrams/one-reminder-and-a-crash.svg)
 
 If the job dies between 2 and 3, that one customer gets no reminder. We prefer that to sending it twice.
 

@@ -1,27 +1,20 @@
-# ahto starter kit
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/img/banner-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/img/banner-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-wide-dark.svg">
+  <img src="docs/img/banner-wide-light.svg" alt="ahto starter kit" width="100%">
+</picture>
 
-A project that is already set up for [ahto](https://github.com/inorbithr/ahto) and Ahto Term. Read it to see how the parts fit, or copy them into your own project.
+**Everything you need to start building with coding agents, today.** Copy this kit into a project. Every agent that opens it then knows how you work, what was decided, and what it must never do.
 
-A coding agent forgets. It starts a new chat and does not know what you decided last week, which tests to run, or what it must never do. This kit puts those things into the repository, where every agent and every person finds them.
-
-> This is an early version. It shows the basics and will grow. The files in `.ahto/term/` follow Ahto Term's documentation, but have not been tried in the app as a set yet.
-
-## What is in it
-
-| Where | What it is for | Who reads it |
-|---|---|---|
-| [`AGENTS.md`](AGENTS.md) | How to work in this project | Every coding agent. `CLAUDE.md` points to it. |
-| [`atlas/`](atlas/README.md) | What was asked, decided and measured, and why | People and agents |
-| [`.ahto/term/`](.ahto/README.md) | Tabs, rules and skills that travel with the project | Ahto Term |
-| [`.ahto/networks/`](.ahto/networks/README.md) | Which private network the project belongs to | ahto and Ahto Term |
-| [`.mcp.json`](.mcp.json) | Connects agents to the ahto on your machine | Claude Code and others |
-| [`scripts/`](scripts) | Copy the kit, and check the records | You and your CI |
-
-Every part works without the others. `AGENTS.md` and `atlas/` need no tool at all.
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/img/scene-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/img/scene-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/scene-wide-dark.svg">
+  <img src="docs/img/scene-wide-light.svg" alt="One change in four steps. The agent reads AGENTS.md and a decision in atlas. It changes the code and its tests pass. A rule stops its forced push. A person is asked before the push to main." width="100%">
+</picture>
 
 ## Use it
-
-Copy the kit into a project you have:
 
 ```sh
 git clone https://github.com/inorbithr/starter-kit.git
@@ -29,27 +22,40 @@ cd starter-kit
 scripts/add-to.sh ~/code/my-project
 ```
 
-It never writes over a file that is there. It says what it copied and what it left alone.
+It never writes over a file of yours. Then open `AGENTS.md` in your project and write down how it is built and tested. That is all: start your agent.
 
-Then change three things:
+## A page that every agent reads
 
-1. **`AGENTS.md`**: write how your project is built and tested.
-2. **`.ahto/term/types/`**: put in your own test command.
-3. **`atlas/adr/0001-…`**: keep it if you agree with it, or write your own first decision.
+An agent starts each morning without yesterday. [`AGENTS.md`](AGENTS.md) tells it the commands, the habits and the few things that are never fine. It is short on purpose: every agent reads all of it, every time.
 
-Open a tab in the project with Ahto Term. It lists what the project brings, and nothing that acts runs before you approve it.
+## A memory beside the code
 
-## The idea behind it
+Code shows what was done. [`atlas/`](atlas/README.md) says why, so that nobody undoes it by mistake.
 
-- **Write it down once.** A rule in a chat is gone tomorrow. A rule in the repository is read by the next agent too.
-- **Let a program hold the line.** "Never force push" in a prompt is a wish. In `.ahto/term/workflows.toml` it is a stop.
-- **Say why.** Code shows what was done. `atlas/` says why, so nobody undoes it by mistake.
-- **No secrets.** Everything here is committed. Name an environment variable, never its value.
+```sh
+scripts/new-record.sh adr "How we sign in"
+```
 
-## Ahto Term
+There are four kinds: what is wanted, how it could be built, what was decided, what was measured. See [a good one of each](examples/breadbox/README.md). A script checks that no part is missing.
 
-Ahto Term is in private preview. Without it, the files in `.ahto/term/` do nothing and are in nobody's way.
+## Rules that hold when nobody looks
 
-## License
+"Never force push" in a prompt is a wish. In [`workflows.toml`](.ahto/term/workflows.toml) it is a stop. The same folder brings [tabs and skills](.ahto/README.md) to everybody who opens the project. Nothing that acts runs before you approve it once.
 
-[Apache 2.0](LICENSE)
+## Answers instead of searching
+
+[`.mcp.json`](.mcp.json) connects agents to [ahto](https://github.com/inorbithr/ahto) on your own machine. Who calls this function, which tests cover it, why is it like this: one question, not twenty searches.
+
+<!-- CI: its two sentences go here -->
+
+## What you need
+
+| Part | Works with |
+|---|---|
+| `AGENTS.md`, `atlas/` | Any agent, any editor |
+| `.mcp.json` | [ahto](https://ahto.dev), open source |
+| `.ahto/` | Ahto Term, in private preview. Without it, these files do nothing |
+
+Each part works without the others. Delete what you do not want.
+
+[Apache 2.0](LICENSE). Early days: things will still move.

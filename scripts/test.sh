@@ -47,10 +47,15 @@ fresh; edit $prd 's/^  Check: .*crash.*//;s/^  Check: .test_second_run.*/  Later
 fresh; edit $prd 's/\*\*M3\*\*/**M5**/'; bad "must-haves out of order" "numbered in order"
 fresh; edit $study '/^Diagram:/d'; bad "no Diagram line" "Diagram line is missing"
 fresh; edit $study 's/^Diagram: .*/Diagram: none/'; bad "no reason on the Diagram line" "gives no reason"
-fresh
-# shellcheck disable=SC2016 # Markdown's backticks
-edit $rfc 's/^```mermaid/```/'
-bad "below, but nothing there" "no Mermaid drawing"
+fresh; edit $study 's/^Diagram: .*/Diagram: below/'; bad "below, but nothing there" "no Mermaid drawing"
+fresh; edit $study 's/^Diagram: .*/Diagram: art-0123456789abcdef0123/'; bad "an art- id alone" "export it into atlas/artifacts/diagrams"
+pictures=atlas/artifacts/diagrams
+fresh; edit $rfc 's/^Diagram: \(.*\)/Diagram: \1 (art-0123456789abcdef0123)/'; good "an art- id beside the file"
+fresh; edit $rfc 's/^!\[A timer.*/A timer starts it./'; bad "named, not shown" "named but not shown" 3
+fresh; rm "$work/p/$pictures/one-reminder-and-a-crash.svg"; bad "a picture that is not there" "leads nowhere" 2
+fresh; rm "$work/p/$pictures/one-reminder-and-a-crash.json"; bad "a picture without its .json" "nobody can change the diagram"
+fresh; touch "$work/p/$pictures/old.svg" "$work/p/$pictures/old.json"; bad "a picture nobody shows" "no record shows this diagram" 2
+fresh; edit $adr 's/0001-a-reminder-job/0009-a-reminder-job/'; bad "a link to nothing" "leads nowhere"
 fresh; edit $study 's/^Diagram: .*/Diagram: none, not drawn yet/'; bad "finished, not drawn" "draw it"
 fresh; edit $adr 's/^replaces: .*/replaces: adr\/0009/'; bad "replaces what is not there" "names no record"
 fresh; edit $adr 's/^status: .*/status: replaced/'; bad "replaced by nothing" "'replaced-by:' names no record"

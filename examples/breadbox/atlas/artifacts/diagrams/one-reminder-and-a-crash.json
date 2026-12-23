@@ -1,0 +1,80 @@
+{
+  "artifact": "art-39b24b6af9811638ac60",
+  "groups": [
+    {
+      "first": 1,
+      "label": "The first run",
+      "last": 5
+    },
+    {
+      "first": 6,
+      "label": "The job runs again after a crash",
+      "last": 7
+    }
+  ],
+  "kind": "sequence",
+  "participants": [
+    {
+      "icon": "app",
+      "id": "job",
+      "label": "Reminder job"
+    },
+    {
+      "icon": "db",
+      "id": "db",
+      "label": "reminders"
+    },
+    {
+      "icon": "cloud",
+      "id": "mail",
+      "label": "Mail service"
+    },
+    {
+      "icon": "person",
+      "id": "customer",
+      "label": "Customer"
+    }
+  ],
+  "steps": [
+    {
+      "from": "job",
+      "text": "add order 1204",
+      "to": "db"
+    },
+    {
+      "from": "db",
+      "reply": true,
+      "text": "added",
+      "to": "job"
+    },
+    {
+      "from": "job",
+      "text": "send the reminder",
+      "to": "mail"
+    },
+    {
+      "from": "mail",
+      "text": "\"Your bread is ready at 7:00\"",
+      "to": "customer"
+    },
+    {
+      "from": "job",
+      "text": "write the time",
+      "to": "db"
+    },
+    {
+      "from": "job",
+      "text": "add order 1204 again",
+      "to": "db"
+    },
+    {
+      "from": "db",
+      "mark": "error",
+      "reply": true,
+      "text": "it is there already",
+      "to": "job"
+    }
+  ],
+  "text": "1. Reminder job → reminders: add order 1204\n2. reminders → Reminder job (reply): added\n3. Reminder job → Mail service: send the reminder\n4. Mail service → Customer: \"Your bread is ready at 7:00\"\n5. Reminder job → reminders: write the time\n6. Reminder job → reminders: add order 1204 again\n7. reminders → Reminder job (reply): it is there already (error)\n1–5: The first run\n6–7: The job runs again after a crash",
+  "title": "Breadbox: one reminder, and a crash"
+}

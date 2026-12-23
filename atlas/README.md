@@ -1,6 +1,6 @@
 # Atlas
 
-The project's memory: what was asked, what was decided and why. Plain files beside the code, reviewed like code.
+The project's memory: what was asked, what was decided and why, as people thought then. Plain files beside the code, reviewed like code.
 
 | Folder | Write one when | A good one |
 |---|---|---|
@@ -46,18 +46,19 @@ The first command copies the [template](templates), fills in the number, the dat
 3. **Each must-have has a number and a check.** `**M1** what`, then `Check: how somebody sees it`.
 4. **Say what is not proven.** An honest gap is worth more than a sure tone.
 5. **Every record has a `Diagram:` line.** It names a picture, or says why there is none.
+6. **Links lead somewhere.** A link to a file of the project that is not there is an error.
 
 `scripts/check-atlas.sh` checks all of this except whether it is true. It is the one place with the rules: change them there.
 
-## The Diagram line
+## Diagrams
 
-One of these:
+A picture that only one person can open is no picture, so diagrams are saved here and shown in the text. The `Diagram:` line is one of these:
 
 ```
+Diagram: ../artifacts/diagrams/how-it-fits.svg
 Diagram: below
-Diagram: ![how it fits](../img/how-it-fits.svg)
-Diagram: art-0123456789abcdef0123
 Diagram: none, one file changed
 ```
 
-`below` means a [Mermaid](https://mermaid.js.org) drawing in the same file; GitHub shows those. `art-` is a live diagram in Ahto Term.
+- **A saved diagram** is two files in `artifacts/diagrams/`: the `.svg` that people see, and the `.json` that it can be changed from. The record also shows it, with `![what it shows](../artifacts/diagrams/how-it-fits.svg)`. In Ahto Term an agent draws it and saves both files with `ahto-term artifact export art-... --slug how-it-fits`. The `art-` id may stand behind the file name, but not alone.
+- **`below`** means a [Mermaid](https://mermaid.js.org) drawing in the same file. It needs no tool: GitHub draws it.
