@@ -150,6 +150,37 @@ rm "$work/theirs/.config/mise/mise.lock"; echo '# theirs' > "$work/theirs/.confi
 (cd "$kit" && scripts/add-to.sh "$work/theirs") > "$work/out"
 case "$(cat "$work/out")" in *'Run "mise lock"'*) ok ;; *) no "a lock of theirs: says to lock" "$(cat "$work/out")" ;; esac
 
+# add-to.sh --small: the instructions and the records, and nothing that runs by itself.
+for d in small whole; do mkdir "$work/$d"; git -C "$work/$d" init -q; done
+(cd "$kit" && scripts/add-to.sh --small "$work/small") > "$work/out" || no "add-to.sh --small" "$(cat "$work/out")"
+few=$(grep -c '^copied ' "$work/out")
+case "$(cat "$work/out")" in *"run it again without --small"*) ok ;; *) no "the small start says how to get the rest" "$(cat "$work/out")" ;; esac
+same "no rules, tools, CI or mise" "$(cd "$work/small" && find .ahto .github ci mise.toml mise.lock .config 'scripts/ci-exec.sh' 2> /dev/null)" ""
+if "$work/small/scripts/check-atlas.sh" > "$work/out" && "$work/small/scripts/check-docs.sh" >> "$work/out"; then ok; else no "the small copy passes its own checks" "$(cat "$work/out")"; fi
+# What a copied page or script tells an agent to run is there.
+for f in $(cd "$work/small" && grep -rhoE '(scripts/[a-z-]+[.](sh|mjs)|[.]mcp[.]json)' AGENTS.md CLAUDE.md atlas docs | sort -u); do
+  if [ -e "$work/small/$f" ]; then ok; else no "the small copy names $f, which did not come" ""; fi
+done
+echo "changed by me" >> "$work/small/AGENTS.md"
+(cd "$kit" && scripts/add-to.sh "$work/small") > "$work/out"
+case "$(tail -n 1 "$work/small/AGENTS.md")" in "changed by me") ok ;; *) no "the rest leaves what is there" "" ;; esac
+(cd "$kit" && scripts/add-to.sh "$work/whole") > "$work/out"
+all=$(grep -c '^copied ' "$work/out")
+same "small and then the rest is the whole" "$(cd "$work/small" && git ls-files -o | LC_ALL=C sort)" "$(cd "$work/whole" && git ls-files -o | LC_ALL=C sort)"
+# The numbers that the docs show are the real ones.
+for n in "$few" "$all"; do
+  if grep -q "^$n copied, 0 left alone[.]$" "$kit/docs/getting-started.md"; then ok; else no "docs/getting-started.md does not say: $n copied" ""; fi
+done
+# .ahto/term/local/ is nobody else's, and the project's .gitignore is not needed for it.
+if git -C "$work/whole" check-ignore -q .ahto/term/local/x; then ok; else no "local/ is ignored in a project" ""; fi
+if git -C "$kit" check-ignore -q .ahto/term/local/x; then ok; else no "local/ is ignored in the kit" ""; fi
+same "nothing to add to .gitignore" "$(grep -cE 'Add this line|does not name' "$work/out")" 0
+rm -rf "$work/whole"; mkdir -p "$work/whole/.ahto/term"; git -C "$work/whole" init -q
+echo "notes" > "$work/whole/.ahto/term/.gitignore"
+(cd "$kit" && scripts/add-to.sh "$work/whole") > "$work/out"
+same "their .gitignore there stays" "$(cat "$work/whole/.ahto/term/.gitignore")" notes
+case "$(cat "$work/out")" in *"does not name local/"*) ok ;; *) no "and it is said that local/ is not ignored" "$(cat "$work/out")" ;; esac
+
 # check-docs.sh
 covers scripts/check-docs.sh
 page() { mkdir -p "$work/mine/docs" && cat > "$work/mine/docs/$1"; }
@@ -230,6 +261,7 @@ for pair in go.mod:Go Cargo.toml:Rust package.json:Node pyproject.toml:Python re
   repo; touch "$r/${pair%:*}"
   for what in build lint test; do
     run "$r/scripts/ci-todo.sh" $what; is "${pair%:*}: $what is not written yet" 1 "a ${pair#*:} project"
+    case "$(echo "$out" | sed -n 1p)" in *"put your $what command into ci/checks.json"*) ok ;; *) no "${pair%:*}: the first line says what to do" "$out" ;; esac
     if echo "$out" | sed -n "s/^ *\({.*}\),*$/\1/p" | python3 -c 'import json, sys; assert json.load(sys.stdin)["name"] == sys.argv[1]' $what 2> /dev/null; then
       ok
     else no "${pair%:*}: the $what line to paste is JSON" "$out"; fi

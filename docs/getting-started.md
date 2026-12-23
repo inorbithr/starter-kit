@@ -13,17 +13,25 @@ scripts/add-to.sh ~/code/my-project
 It lists each file and ends like this:
 
 ```
-57 copied, 0 left alone.
-Add this line to your .gitignore: .ahto/term/local/
-Next: write your build and test commands into AGENTS.md.
+58 copied, 0 left alone.
+Next: write your build and test commands into AGENTS.md, and build, lint and test into ci/checks.json.
+In a Go, Rust, Node or Python project CI stays red until they are there.
 ```
 
 A file that you already have is never written over: it says `kept` and goes on. So you can run it again after the kit has changed, and get only what is new.
 
+You want less at first? `scripts/add-to.sh --small ~/code/my-project` brings the instructions, `atlas/` with its check scripts and a first page of `docs/`, with no rules, tools or CI:
+
+```
+21 copied, 0 left alone.
+```
+
+Run it later without `--small` to add the rest. What you have stays as it is.
+
 In your project, do three things:
 
 1. Open `AGENTS.md` and fill in the three lines under "The project". An agent that knows the test command uses it.
-2. Add `.ahto/term/local/` to `.gitignore`. That folder is for your own changes.
+2. In `ci/checks.json`, put your own commands into `build`, `lint` and `test`. [CI](ci.md#set-it-up) shows the lines.
 3. Commit. Everybody who clones the project now has the same start.
 
 The copy brings `mise.toml` and `mise.lock`: the programs that the checks use, and short commands. With [mise](https://mise.jdx.dev/installing-mise.html) 2026.12.2 or newer, everybody who clones your project runs two commands:
@@ -35,7 +43,7 @@ mise run check   # what CI runs, after a commit
 
 mise may ask you to trust the project first. Then read the files and run `mise trust` in that folder: it trusts that one project. A `mise.toml` of your own is [left alone](ci.md#set-it-up). Without mise everything here works but the checks.
 
-Check that all is in place:
+Check that everything is there:
 
 ```sh
 scripts/check-atlas.sh
@@ -45,7 +53,7 @@ scripts/check-atlas.sh
 atlas: records checked: 1, all good
 ```
 
-That one record says why decisions live beside the code. Your first own one is one command away:
+That one record says why decisions live beside the code. Your first record of your own is one command away:
 
 ```sh
 scripts/new-record.sh adr "How we sign in"
@@ -89,7 +97,7 @@ Ahto Term is in private preview. Without it, skip this part: the rest works as i
 
 1. Open a tab in the project. A quiet bar says what it brings. Two rules work already: a forced push is stopped, and secrets are hidden before a request goes to a model.
 2. Press **Review**. Each item shows its exact command or condition. Tick **Trust this project** if it is your own, and press **Approve**.
-3. Tools are approved by themselves, because each one says what it may read. A notification asks for each tool that waits. In a project that you trust, only `push-check` asks, because it reads files.
+3. Tools are approved by themselves, because each one says what it may read. A notification asks you about each tool that is waiting. In a project that you trust, only `push-check` asks, because it reads files.
 
 Until you approve a tool, a command that needs it is refused, and the message names the tool.
 
@@ -103,6 +111,6 @@ A push to main asks you first, with **Deny** and **Continue once**. When nobody 
 
 ## What next
 
-- [How it fits together](how-it-fits.md): what each part is for, and how to leave one out.
+- [How it fits together](how-it-fits.md): what each part is for, and who can do what.
 - [Tools](tools.md): what is looked at before a push, and how to add your own check.
 - When something does not work: [Troubleshooting](troubleshooting.md).

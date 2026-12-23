@@ -88,6 +88,6 @@ The template already runs, so you start from something that works. The skill [wr
 2. **Prove that it can fail.** Keep the bug as `<Name>.<case>.cfg` with the first line `\* expect: violated <Property>`. That run passes only when exactly this property breaks.
 3. **Change it with the code.** A spec that describes last year's protocol is worse than none.
 
-A spec shows that the idea is right, not that the code does it. That is what the test is for.
+A spec shows that the idea is right, not that the code follows it. That is what the test is for.
 
 The script and the way of naming runs come from [ahto](https://github.com/inorbithr/ahto), which has bigger specs to read. To learn the language, start at [Leslie Lamport's page](https://lamport.azurewebsites.net/tla/tla.html).

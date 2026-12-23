@@ -1,6 +1,6 @@
 # Docs
 
-How this project works now. A page here changes in the same pull request as the thing it describes. Why it is so stands in [`atlas/`](../atlas/README.md).
+How this project works now. A page here changes in the same pull request as the thing it describes. Why it is so is written in [`atlas/`](../atlas/README.md).
 
 <!-- One line for each page, in the order in which a new person needs them. Each page answers one
 question that somebody really asked. Two that most projects need first:

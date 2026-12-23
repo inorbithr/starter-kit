@@ -9,7 +9,7 @@ The project's memory: what was asked, what was decided and why, as people though
 | `adr/` | A decision was made that somebody could undo by mistake | [example](https://github.com/inorbithr/starter-kit/blob/main/examples/breadbox/atlas/adr/0001-reminders-go-out-by-e-mail.md) |
 | `studies/` | Something was measured or tried out | [example](https://github.com/inorbithr/starter-kit/blob/main/examples/breadbox/atlas/studies/0001-how-long-do-500-reminders-take.md) |
 
-A small fix needs no record. How the project works now stands in `docs/` and is changed with the code; here stands why.
+A small fix needs no record. `docs/` says how the project works now, and is changed with the code. The records here say why.
 
 `specs/` holds something else: [small models](specs/README.md) of steps that must not go wrong, which a program checks.
 
@@ -44,7 +44,7 @@ The first command copies the [template](templates), fills in the number, the dat
 ## Rules
 
 1. **One subject, one record.** Extend the one that exists.
-2. **A decision is not rewritten.** When it changes, write a new one that replaces it. The old one stays, so that nobody wonders.
+2. **A decision is not rewritten.** When it changes, write a new one that replaces it. The old one stays, so that nobody has to guess.
 3. **Each must-have has a number and a check.** `**M1** what`, then `Check: how somebody sees it`.
 4. **Say what is not proven.** An honest gap is worth more than a sure tone.
 5. **Every record has a `Diagram:` line.** It names a picture, or says why there is none.

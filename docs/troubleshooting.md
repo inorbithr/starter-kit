@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Only messages that we met ourselves, with what helped. Add yours the same way: the exact words, what they mean, what to do.
+Only messages that really came up, with what helped. Add yours the same way: the exact words, what they mean, what to do.
 
 ## Copying and checking
 
@@ -30,9 +30,9 @@ Only messages that we met ourselves, with what helped. Add yours the same way: t
 
 **ahto knows an older version of a function.** It answers from commits, not from files that you have just changed. While `ahto serve` runs, it looks for new commits every five minutes, or as often as you said with `ahto crawl . --sync-every 1m`.
 
-**`ahto: lake: another ahto process is writing this lake`** `ahto serve` is running, and only one of them can write. You do not need the crawl: the server takes new commits by itself. For another repository, stop it with `ahto serve --stop`, crawl, and start it again.
+**`ahto: lake: another ahto process is writing this lake`** `ahto serve` is running, and only one ahto process can write at a time. You do not need the crawl: the server takes new commits by itself. For another repository, stop it with `ahto serve --stop`, crawl, and start it again.
 
-**`ahto: evidence: done needs evidence or a pr`** That is a rule and no fault: say what shows that the task is done, with `--evidence`.
+**`ahto: evidence: done needs evidence or a pr`** That is on purpose and not a fault: say what shows that the task is done, with `--evidence`.
 
 ## Ahto Term
 
@@ -42,7 +42,7 @@ Only messages that we met ourselves, with what helped. Add yours the same way: t
 
 **`... “--tags” sends more than one branch or tag, and one check reads one`** Push the branch and the tags in two commands.
 
-**A push is refused because its diff is larger than 900 KB.** That is the most that a tool is given. Often a generated file is the reason. If the push is right, push it yourself in a shell of your own: rules only stand before agents.
+**A push is refused because its diff is larger than 900 KB.** That is the most that a tool is given. Often a generated file is the reason. If the push is right, push it yourself in a shell of your own: rules apply only to agents.
 
 **The rule for `git push origin "$BRANCH"` asks every time.** The rule sees the command and not what the variable holds. Write the branch's name. The same goes for `git push origin "$BRANCH" -f`: with the `-f` at the end it asks and does not stop.
 

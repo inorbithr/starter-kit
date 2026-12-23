@@ -27,7 +27,7 @@ mise run check   # the checks that CI runs, after a commit
 - **Every script has a test.** [`scripts/test.sh`](scripts/test.sh) holds them: a case that passes, and each way it must fail. A new script without one fails the run.
 - **Scripts run on Linux and macOS.** That means `sh`, also as bash 3.2, and the BSD tools of a Mac.
 - **What a project gets is a list** in [`scripts/add-to.sh`](scripts/add-to.sh). A file about the kit itself stays out of it: a check named `kit-` in `ci/checks.json`, and in `ci.yml` what stands between `# kit>` and `# <kit`.
-- **Docs move with the code.** A changed command or file updates `docs/` in the same pull request.
+- **Docs change with the code.** A changed command or file updates `docs/` in the same pull request.
 - **Downloads are pinned.** An action by its commit, a program in `mise.toml` by its version and in `mise.lock` by its sha256.
 - **The compiled tools match their source.** Change `wasm/`, then run `wasm/build.sh` on Linux x86_64 and commit the modules. [docs/tools.md](docs/tools.md) says why.
 - **A bigger change starts in [`atlas/`](atlas/README.md):** what was asked, what was found, what was decided.

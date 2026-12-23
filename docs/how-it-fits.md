@@ -13,7 +13,7 @@ flowchart LR
   rules -->|never| stop[Stopped, with the reason]
 ```
 
-A sentence in `AGENTS.md` is a request, and an agent mostly follows it. A rule is a program between the agent and your machine, and holds also when the agent forgot. Write a sentence first. Make it a rule when breaking it once would hurt.
+A sentence in `AGENTS.md` is a request, and an agent mostly follows it. A rule is a program between the agent and your machine, and also holds when the agent forgot. Write a sentence first. Make it a rule when breaking it once would hurt.
 
 ## What each part is for
 
@@ -30,7 +30,7 @@ A sentence in `AGENTS.md` is a request, and an agent mostly follows it. A rule i
 
 ## Who can do what
 
-**With no program at all** you have the instructions, the records with their check, the docs with theirs, the specs, and the tools by hand, in a git hook or in CI.
+**Without ahto or Ahto Term** you have the instructions, the records with their check, the docs with theirs, the specs, the tools by hand or in a git hook, and CI, which downloads ahto for itself.
 
 **Only ahto** answers questions about the whole history: who calls this function, what breaks when it changes, which tests cover it, why it is so. It also keeps [tasks](tasks.md). It is open source and runs on your machine.
 

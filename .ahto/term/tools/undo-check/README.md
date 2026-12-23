@@ -1,6 +1,6 @@
 # undo-check
 
-`git reset --hard` is how an agent tidies up, and how your work of this morning goes.
+`git reset --hard` is how an agent tidies up. It is also how this morning's work disappears.
 
 It reads each shell command as a shell would, and asks a person before one that nobody can take back:
 

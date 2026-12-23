@@ -1,6 +1,6 @@
 # CI
 
-Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). A check that passed on the same files before does not run again. All of it ends in one job, `gate`.
+Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). [ahto](https://github.com/inorbithr/ahto), which CI downloads, plans and runs them. A check that passed on the same files before does not run again. All of it ends in one job, `gate`.
 
 ```mermaid
 flowchart LR
@@ -74,7 +74,7 @@ The second line is needed because this pull request adds the workflows.
 | `ci/checks.json` | The checks, and the files each one reads | You add or change a command |
 | `mise.toml`, `mise.lock` | The programs and their versions, the commands, and the sha256 of each download | You move to a newer version |
 | `.github/workflows/ci.yml` | The three jobs | Your setup differs (see below) |
-| `.github/workflows/security.yml` | Once a day: known holes and keys in all of history | You want another hour |
+| `.github/workflows/security.yml` | Once a day: packages with known security holes, and keys anywhere in the history | You want another hour |
 | `scripts/ci-local.sh` | The same checks on your machine | Rarely |
 | `scripts/ci-pr.py`, `ci-pr-test.py` | The pull request's text, tests and guards, and their cases | A gate judges wrongly |
 | `scripts/ci-secrets.sh`, `ci-dependencies.py`, `ci-workflows.sh`, `ci-merge-markers.sh` | One check each | Rarely |
@@ -98,12 +98,12 @@ The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` w
 | Check | How to go on |
 |---|---|
 | `secrets` | Replace the key, then take the commit out of the branch. A false find goes into `.gitleaksignore` |
-| `dependencies` | Take a version without the hole, or say why it cannot hurt in `osv-scanner.toml` |
+| `dependencies` | Take a version without the security hole, or say why it cannot hurt in `osv-scanner.toml` |
 | `text` | Add the `## Tested` part |
 | `tests`: a test was removed, skipped or emptied | Put it back, or add a line `Tests: why` to the text |
 | `guards`: something that decides whether a pull request passes was changed | Take it out, or add a line `Guards: why` |
 
-`text`, `tests` and `guards` read words and patterns, so they can be wrong. We ran them on 300 merged changes from each of 10 public projects (2684 changes by people):
+`text`, `tests` and `guards` read words and patterns, so they can be wrong. They were run on 300 merged changes from each of 10 public projects (2684 changes by people):
 
 - `tests` stopped 43 of them (1.6%). By a reading of commit subjects and samples, these did remove, skip or replace tests. It asks for one line.
 - `guards` stopped about 268 (10%). They did change CI or lint settings, though most weakened nothing. A change that only moves a pinned version does not count.
@@ -112,7 +112,7 @@ The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` w
 
 ## Why all tests run
 
-`ahto check affected` can pick the tests a change reaches. The kit does not use it. We broke one function at a time in real projects and asked it which tests to run:
+`ahto check affected` can pick the tests a change reaches. The kit does not use it. In real projects, one function at a time was broken and the command was asked which tests to run:
 
 | Project | Language | Breaks that made a test fail | Answers that left a failing test out | Of those, no test picked at all |
 |---|---|---|---|---|

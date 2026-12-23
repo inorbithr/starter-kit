@@ -1,7 +1,10 @@
 #!/bin/sh
 # Copies this kit into a project. Never writes over a file that is there.
 #   scripts/add-to.sh ~/code/my-project
-[ $# -eq 1 ] || { echo "usage: scripts/add-to.sh <your project's folder>"; exit 2; }
+#   scripts/add-to.sh --small ~/code/my-project    the instructions and the records, no rules, tools or CI
+small=
+[ "${1:-}" != --small ] || { small=1; shift; }
+[ $# -eq 1 ] || { echo "usage: scripts/add-to.sh [--small] <your project's folder>"; exit 2; }
 to=$(cd "$1" 2>/dev/null && pwd -P) || { echo "There is no folder $1"; exit 2; }
 cd "$(dirname "$0")/.." || exit 1
 [ "$to" != "$(pwd -P)" ] || { echo "That is the kit itself."; exit 2; }
@@ -51,21 +54,35 @@ mise_files() {
     echo "A program that both your .tool-versions and $settings name now has the version of $settings."
 }
 # What git knows, without what is about the kit itself: its README, license, docs and examples.
-git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/check-docs.sh \
-  scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh ci 'scripts/ci-*' ':!ci/checks.json' \
-  .github/workflows/security.yml .github/PULL_REQUEST_TEMPLATE.md | {
+# First what the small start has, then what only the whole kit brings.
+set -- AGENTS.md CLAUDE.md .mcp.json atlas scripts/check-atlas.sh scripts/check-docs.sh scripts/new-record.sh \
+  scripts/spec-check.sh
+[ -n "$small" ] || set -- "$@" .ahto scripts/run-tool.mjs ci 'scripts/ci-*' ':!ci/checks.json' \
+  .github/workflows/security.yml .github/PULL_REQUEST_TEMPLATE.md
+git ls-files -- "$@" | {
   while IFS= read -r f; do add "$f"; done
-  # The checks named kit- are about the kit itself.
-  checks=$(mktemp) && grep -v '"name": "kit-' ci/checks.json > "$checks" && chmod 644 "$checks" && add "$checks" ci/checks.json
-  rm -f "$checks"
-  # The rest of .github is about the kit itself. So is what stands between "# kit>" and "# <kit" here.
-  flow=$(mktemp) && sed '/# kit>/,/# <kit/d' .github/workflows/ci.yml > "$flow" && chmod 644 "$flow" && add "$flow" .github/workflows/ci.yml
-  rm -f "$flow"
-  mise_files
+  if [ -z "$small" ]; then
+    # The checks named kit- are about the kit itself.
+    checks=$(mktemp) && grep -v '"name": "kit-' ci/checks.json > "$checks" && chmod 644 "$checks" && add "$checks" ci/checks.json
+    rm -f "$checks"
+    # The rest of .github is about the kit itself. So is what stands between "# kit>" and "# <kit" here.
+    flow=$(mktemp) && sed '/# kit>/,/# <kit/d' .github/workflows/ci.yml > "$flow" && chmod 644 "$flow" && add "$flow" .github/workflows/ci.yml
+    rm -f "$flow"
+    mise_files
+  fi
   # A project that has docs keeps its own way in.
   [ -d "$to/docs" ] || add atlas/templates/docs.md docs/README.md
   echo
   echo "$copied copied, $kept left alone."
 } || exit 1
-grep -qs '^\.ahto/term/local/$' "$to/.gitignore" || echo "Add this line to your .gitignore: .ahto/term/local/"
-echo "Next: write your build and test commands into AGENTS.md."
+if [ -n "$small" ]; then
+  echo "This is the small start: the instructions, the records and their checks."
+  echo "For the rules, the tools and CI, run it again without --small: scripts/add-to.sh \"$to\""
+  echo "Next: write your build and test commands into AGENTS.md."
+  exit 0
+fi
+# .ahto/term/.gitignore keeps local/ to yourself. A project may have one of its own there.
+git -C "$to" check-ignore -q --no-index .ahto/term/local/x ||
+  echo "Your .ahto/term/.gitignore does not name local/. Add that line: what is in it is yours alone."
+echo "Next: write your build and test commands into AGENTS.md, and build, lint and test into ci/checks.json."
+echo "In a Go, Rust, Node or Python project CI stays red until they are there."
