@@ -51,6 +51,7 @@ fresh; edit $study 's/^Diagram: .*/Diagram: below/'; bad "below, but nothing the
 fresh; edit $study 's/^Diagram: .*/Diagram: art-0123456789abcdef0123/'; bad "an art- id alone" "export it into atlas/artifacts/diagrams"
 pictures=atlas/artifacts/diagrams
 fresh; edit $rfc 's/^Diagram: \(.*\)/Diagram: \1 (art-0123456789abcdef0123)/'; good "an art- id beside the file"
+fresh; edit $rfc 's/^Diagram: .*(\(.*\))/Diagram: \1/'; good "the bare file name"
 fresh; edit $rfc 's/^!\[A timer.*/A timer starts it./'; bad "named, not shown" "named but not shown" 3
 fresh; rm "$work/p/$pictures/one-reminder-and-a-crash.svg"; bad "a picture that is not there" "leads nowhere" 2
 fresh; rm "$work/p/$pictures/one-reminder-and-a-crash.json"; bad "a picture without its .json" "nobody can change the diagram"

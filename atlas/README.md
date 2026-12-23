@@ -55,7 +55,7 @@ The first command copies the [template](templates), fills in the number, the dat
 A picture that only one person can open is no picture, so diagrams are saved here and shown in the text. The `Diagram:` line is one of these:
 
 ```
-Diagram: ../artifacts/diagrams/how-it-fits.svg
+Diagram: [how it fits](../artifacts/diagrams/how-it-fits.svg)
 Diagram: below
 Diagram: none, one file changed
 ```

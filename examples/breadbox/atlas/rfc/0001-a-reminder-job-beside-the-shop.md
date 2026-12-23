@@ -3,7 +3,7 @@ title: "A reminder job beside the shop"
 number: 0001
 status: built
 date: 2026-03-05
-owner: "Oliver Reed"
+owner: "Oliver Marsh"
 replaces: none
 replaced-by: none
 tasks: ["breadbox-42", "breadbox-43"]
@@ -12,7 +12,7 @@ pulls: ["https://example.com/breadbox/pull/58"]
 
 # A reminder job beside the shop
 
-Diagram: ../artifacts/diagrams/a-reminder-job-beside-the-shop.svg
+Diagram: [the job and what it talks to](../artifacts/diagrams/a-reminder-job-beside-the-shop.svg)
 
 ## In short
 
@@ -31,6 +31,8 @@ Customers forget orders, and nothing in the shop reminds them. We add one small 
 3. Only then it sends the e-mail, and writes the time into the row.
 
 ![The first run adds order 1204 and sends one e-mail. The second run tries to add it again, and the table says that it is there already.](../artifacts/diagrams/one-reminder-and-a-crash.svg)
+
+The second run starts with arrow 6. The job had stopped too early to know what it had done, and the table remembers for it.
 
 If the job dies between 2 and 3, that one customer gets no reminder. We prefer that to sending it twice.
 

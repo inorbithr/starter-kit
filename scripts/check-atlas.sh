@@ -107,8 +107,8 @@ END {
   else if (diagram == "below") { if (!drawn) complain("\"Diagram: below\", but there is no Mermaid drawing") }
   else if (diagram == "none, not drawn yet") { if (strict) complain("draw it, or say on the Diagram line why there is nothing to draw") }
   else if (diagram ~ /^none, ./) { }
-  else if (match(diagram, /[^] ()[]+[.](svg|png|webp)/)) {
-    picture = substr(diagram, RSTART, RLENGTH)
+  else if (match(substr(diagram, index(diagram, "](") + 1), /[^] ()[]+[.](svg|png|webp)/)) {
+    picture = substr(diagram, index(diagram, "](") + RSTART, RLENGTH) # the target of a link, or the bare name
     if (!shown[picture]) complain("the diagram is named but not shown: add ![what it shows](" picture ") to the text")
   }
   else if (diagram ~ /art-[0-9a-f]+/) complain("nobody outside your Ahto Term can open an art- id alone: export it into atlas/artifacts/diagrams and name the .svg")
