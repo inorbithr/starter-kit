@@ -1,0 +1,8 @@
+# A second agent that reads the change and does not touch it.
+[[type]]
+id = "reviewer"
+name = "Starter: reviewer"
+icon = "bot"
+starts = "claude"
+permission = "plan"
+prompt = "You are the reviewer. Read AGENTS.md, then the diff against main. List what is wrong, the worst first, each with its file and line. Do not edit any file."

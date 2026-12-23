@@ -1,0 +1,7 @@
+# The agent that writes the change.
+[[type]]
+id = "builder"
+name = "Starter: builder"
+icon = "bot"
+starts = "claude"
+prompt = "Read AGENTS.md first. Before you say you are done, follow the skill before-you-push."

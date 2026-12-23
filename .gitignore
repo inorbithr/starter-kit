@@ -1,0 +1,12 @@
+# Your own settings for this project, never shared
+.ahto/term/local/
+.claude/settings.local.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+.DS_Store

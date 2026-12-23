@@ -1,0 +1,25 @@
+# Rules that hold when nobody is looking.
+
+# Only stops, so it works before the project is approved.
+[[workflow]]
+name = "No force push"
+on = "tool.before"
+when = 'tool == Bash and push == any and (command ~ "--force" or command ~ " -f")'
+steps = [{ stop = "Force push is off in this project. Push a new commit instead." }]
+
+# Only hides, so it works before the project is approved.
+[[workflow]]
+name = "Hide secrets from the model"
+on = "request.before"
+when = 'secret == token or secret == card or secret == iban or secret == password'
+mask = true
+
+# Asks a person, so the project must be approved once.
+[[workflow]]
+name = "Ask before a push to main"
+on = "tool.before"
+when = 'tool == Bash and push == any and (push ~ "default" or command ~ "main" or command == "git push")'
+steps = [
+  { ask = "Push to main?", timeout = "5m", on_timeout = "deny" },
+  { note = "push to main: {answer} at {time}", if = "continued" },
+]

@@ -1,0 +1,7 @@
+# The tests, in a tab of their own. Put your own command here.
+[[type]]
+id = "tests"
+name = "Starter: tests"
+icon = "radar"
+starts = "command"
+command = "scripts/check-atlas.sh"

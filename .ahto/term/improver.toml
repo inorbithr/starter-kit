@@ -1,0 +1,3 @@
+# Never sent to a model from this project's tabs. It adds to your own list.
+files = [".env", "*.pem", "*.key"]
+folders = ["private"]
