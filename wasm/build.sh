@@ -11,6 +11,14 @@ check=
 case "${1:-}" in --check) check=1 ;; "") ;; *) echo "usage: wasm/build.sh [--check]"; exit 2 ;; esac
 command -v cargo >/dev/null || { echo "Building the tools needs Rust: https://rustup.rs. Using them does not."; exit 2; }
 
+# Another compiler makes other bytes, so what the shell asks for does not count here.
+unset RUSTUP_TOOLCHAIN
+want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+case "$(rustc --version)" in
+  "rustc $want "*) ;;
+  *) echo "The tools are built with Rust $want, and here is $(rustc --version). With rustup it comes by itself: https://rustup.rs."; exit 2 ;;
+esac
+
 here=$(pwd -P)
 target=${CARGO_TARGET_DIR:-$here/target}
 home=${CARGO_HOME:-$HOME/.cargo}
