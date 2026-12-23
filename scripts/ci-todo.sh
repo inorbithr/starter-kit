@@ -38,5 +38,5 @@ fi
 echo "This looks like a $kind project, and ci/checks.json has no $what command for it yet."
 echo "Put this line there in place of the one named \"$what\", or delete that line if you need no $what:"
 echo
-printf "%s\n" "    {\"name\": \"$what\", \"run\": \"$run\", \"inputs\": [\"@code\"], \"needs\": [\"$need\"]}"
+printf "%s\n" "    {\"name\": \"$what\", \"run\": \"$run\", \"inputs\": [\"@code\"], \"needs\": [\"$need\"]},"
 exit 1
