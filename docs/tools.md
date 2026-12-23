@@ -72,7 +72,7 @@ A hook is a reminder and no wall: `git push --no-verify` goes around it. The sam
 
 ## Write your own
 
-You need [rustup](https://rustup.rs) and a clone of this kit. `add-to.sh` copies the built tools, not their source.
+You need a clone of this kit: `add-to.sh` copies the built tools, not their source. `mise install` in the clone gets the compiler that `wasm/rust-toolchain.toml` names, through [rustup](https://rustup.rs).
 
 Say you want a question when a push is longer than anybody reads. Make `wasm/big-push/src/lib.rs`:
 
@@ -96,8 +96,8 @@ Then:
 3. Test and build:
 
    ```sh
-   (cd wasm && cargo test)
-   wasm/build.sh
+   (cd wasm && mise exec -- cargo test)
+   mise run tools:build
    ```
 
    ```

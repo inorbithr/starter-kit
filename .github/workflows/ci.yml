@@ -28,6 +28,9 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # A job gets only the programs it asks for, not everything in mise.toml.
+      MISE_EXEC_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,27 +44,38 @@ jobs:
           key: ahto-check-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ahto-check-
 
+      # mise gets the programs of mise.toml and checks each against the sha256 in mise.lock.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.9
+          install: false
+          cache: false
+          env: false
+          add_shims_to_path: false
+
       - name: Plan
         id: plan
-        run: scripts/ci-tool.sh ahto check plan
+        run: scripts/ci-exec.sh ahto check plan
 
-      # A language is set up only when a check that will run "needs" it in ci/checks.json.
+      # A program or language is fetched only when a check that will run "needs" it in
+      # ci/checks.json: by mise when mise.toml names it.
+      - name: Programs
+        env:
+          NEEDS: ${{ steps.plan.outputs.needs }}
+        run: |
+          for name in $NEEDS; do
+            if grep -qs "^$name *=" mise.toml .config/mise/conf.d/starter-kit.toml; then
+              MISE_LOCKED=1 mise install "$name"
+            fi
+          done
       - if: steps.plan.outputs.need_go == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - if: steps.plan.outputs.need_node == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
-      - if: steps.plan.outputs.need_node == 'true'
-        run: npm ci
-      - if: steps.plan.outputs.need_python == 'true'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.x"
+      - if: steps.plan.outputs.need_node == 'true' && hashFiles('package-lock.json') != ''
+        run: mise exec -- npm ci
       - if: steps.plan.outputs.need_python == 'true' && hashFiles('requirements.txt') != ''
-        run: python3 -m pip install -r requirements.txt
+        run: mise exec -- python3 -m pip install -r requirements.txt
       # The runner has rustup. This installs what rust-toolchain.toml names, if there is one.
       - if: steps.plan.outputs.need_rust == 'true'
         run: rustup show
@@ -73,7 +87,7 @@ jobs:
           # What the change is compared with. A pull request is checked out as its merge
           # with the newest main, so the first parent is main.
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then BEFORE=$(git rev-parse HEAD^1); fi
-          CI_BASE=$BEFORE scripts/ci-tool.sh ahto check run
+          CI_BASE=$BEFORE scripts/ci-exec.sh ahto check run
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
@@ -103,11 +117,24 @@ jobs:
   macos:
     runs-on: macos-latest
     timeout-minutes: 10
+    env:
+      # A job gets only the programs it asks for, not everything in mise.toml.
+      MISE_EXEC_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/test.sh
+      # mise gets the programs of mise.toml and checks each against the sha256 in mise.lock.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.9
+          install: false
+          cache: false
+          env: false
+          add_shims_to_path: false
+      - run: |
+          MISE_LOCKED=1 mise install python node
+          mise exec -- scripts/test.sh
 
   # <kit
   gate:

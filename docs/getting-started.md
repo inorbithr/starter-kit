@@ -1,6 +1,6 @@
 # Getting started
 
-From nothing to an agent that works by your rules. The first part takes a few minutes and needs only git. The other two add something, and each works without the other.
+From nothing to an agent that works by your rules. The first part takes a few minutes and needs git and a POSIX shell. The other two add something, and each works without the other.
 
 ## 1. Copy the kit
 
@@ -13,7 +13,7 @@ scripts/add-to.sh ~/code/my-project
 It lists each file and ends like this:
 
 ```
-55 copied, 0 left alone.
+57 copied, 0 left alone.
 Add this line to your .gitignore: .ahto/term/local/
 Next: write your build and test commands into AGENTS.md.
 ```
@@ -25,6 +25,15 @@ In your project, do three things:
 1. Open `AGENTS.md` and fill in the three lines under "The project". An agent that knows the test command uses it.
 2. Add `.ahto/term/local/` to `.gitignore`. That folder is for your own changes.
 3. Commit. Everybody who clones the project now has the same start.
+
+The copy brings `mise.toml` and `mise.lock`: the programs that the checks use, and short commands. With [mise](https://mise.jdx.dev/installing-mise.html) 2026.12.2 or newer, everybody who clones your project runs two commands:
+
+```sh
+mise install     # the programs, once
+mise run check   # what CI runs, after a commit
+```
+
+mise may ask you to trust the project first. Then read the files and run `mise trust` in that folder: it trusts that one project. A `mise.toml` of your own is [left alone](ci.md#set-it-up). Without mise everything here works but the checks.
 
 Check that all is in place:
 

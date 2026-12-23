@@ -20,6 +20,36 @@ add() {
     copied=$((copied + 1))
   fi
 }
+# mise.toml and mise.lock, without what stands between "# kit>" and "# <kit" and its programs.
+# A project that has a setting of mise of its own keeps it as it is: ours is read beside it.
+mise_files() {
+  own=
+  for f in mise.toml .mise.toml mise/config.toml .mise/config.toml .config/mise.toml .config/mise/config.toml \
+    .config/mise/conf.d .tool-versions; do
+    [ ! -e "$to/$f" ] || own=$f
+  done
+  settings=mise.toml
+  lock=mise.lock
+  if [ -n "$own" ] && ! grep -qs '^ahto = "github:inorbithr/ahto"$' "$to/mise.toml"; then
+    settings=.config/mise/conf.d/starter-kit.toml
+    lock=.config/mise/mise.lock
+  fi
+  part=$(mktemp) || exit 1
+  sed '/# kit>/,/# <kit/d' mise.toml > "$part"
+  # [settings] would hold for their programs too. scripts/ci-exec.sh locks ours without it.
+  if [ "$settings" != mise.toml ]; then
+    sed '/^# A program that mise.lock/,/^$/d' "$part" > "$part.2" && mv "$part.2" "$part"
+  fi
+  chmod 644 "$part" && add "$part" "$settings"
+  awk '/^\[\[?tools\./ { skip = /tools\.(rust|shellcheck)[].]/ } !skip' mise.lock > "$part"
+  if [ -e "$to/$lock" ] && ! cmp -s "$part" "$to/$lock"; then
+    echo "Run \"mise lock\" in your project and commit $lock: what is new has no sha256 there yet."
+  fi
+  add "$part" "$lock"
+  rm -f "$part"
+  [ "$own" != .tool-versions ] ||
+    echo "A program that both your .tool-versions and $settings name now has the version of $settings."
+}
 # What git knows, without what is about the kit itself: its README, license, docs and examples.
 git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh scripts/check-docs.sh \
   scripts/new-record.sh scripts/run-tool.mjs scripts/spec-check.sh ci 'scripts/ci-*' ':!ci/checks.json' \
@@ -31,6 +61,7 @@ git ls-files -- AGENTS.md CLAUDE.md .mcp.json .ahto atlas scripts/check-atlas.sh
   # The rest of .github is about the kit itself. So is what stands between "# kit>" and "# <kit" here.
   flow=$(mktemp) && sed '/# kit>/,/# <kit/d' .github/workflows/ci.yml > "$flow" && chmod 644 "$flow" && add "$flow" .github/workflows/ci.yml
   rm -f "$flow"
+  mise_files
   # A project that has docs keeps its own way in.
   [ -d "$to/docs" ] || add atlas/templates/docs.md docs/README.md
   echo

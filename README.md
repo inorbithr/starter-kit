@@ -22,7 +22,16 @@ cd starter-kit
 scripts/add-to.sh ~/code/my-project
 ```
 
-It never writes over a file of yours. Then open `AGENTS.md` in your project and write down how it is built and tested. That is all: start your agent. [Getting started](docs/getting-started.md) goes on from there.
+It never writes over a file of yours. Then open `AGENTS.md` in your project and write down how it is built and tested. That is all: start your agent.
+
+The copy brings the programs that its checks use, in `mise.toml`. With [mise](https://mise.jdx.dev/installing-mise.html), a fresh clone needs two commands, here and in your project:
+
+```sh
+mise install     # the programs, at the versions and sha256 of mise.lock
+mise run check   # what CI runs
+```
+
+[Getting started](docs/getting-started.md) goes on from there.
 
 ## A page that every agent reads
 
@@ -59,7 +68,7 @@ On GitHub, [one job](docs/ci.md) says whether a pull request may be merged. It l
 | Part | Works with |
 |---|---|
 | `AGENTS.md`, `atlas/`, `docs/` | Any agent, any editor |
-| `.github/`, `ci/` | GitHub Actions. `scripts/ci-local.sh` runs the same on your machine |
+| `.github/`, `ci/`, `mise.toml` | GitHub Actions. With mise, `mise run check` runs the same on Linux and macOS |
 | `.mcp.json` | [ahto](https://ahto.dev), open source |
 | `.ahto/` | Ahto Term, in private preview. Without it, only the [tools](docs/tools.md#without-ahto-term) are of use |
 

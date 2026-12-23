@@ -12,6 +12,16 @@ Only messages that we met ourselves, with what helped. Add yours the same way: t
 
 **`The specs are checked with Java 11 or newer, and it is not here.`** Only `spec-check.sh` needs Java, and only when a project has specs.
 
+## mise
+
+**`This needs mise, which gets the programs of mise.toml`** Install it from the address in the message, 2026.12.2 or newer, and run the command again. Your shell does not need to "activate" mise: the scripts call it by name, so it has to be on `PATH`, also for a git hook or an agent.
+
+**`mise version 2026.12.0 is required`** Your mise is too old to read the lock. Update it.
+
+**`Config files in ... are not trusted.`** mise asks before it reads a project's file that can run things. Read `mise.toml`, then run `mise trust` in the project. It trusts that project and no other.
+
+**`... is not in the lockfile`** or **`No lockfile checksum found`** A program in `mise.toml` has no sum in `mise.lock`, so it is not installed. Run `mise lock` and commit the lock.
+
 ## ahto
 
 **`Failed to connect`** next to `ahto` in `claude mcp list`. Nothing answers at the address in `.mcp.json`. Start it with `ahto serve --background`, or set `AHTO_MCP_URL` when it runs somewhere else. Each session looks once, at its start: open a new one.
