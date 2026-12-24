@@ -47,3 +47,5 @@ Only messages that really came up, with what helped. Add yours the same way: the
 **The rule for `git push origin "$BRANCH"` asks every time.** The rule sees the command and not what the variable holds. Write the branch's name. The same goes for `git push origin "$BRANCH" -f`: with the `-f` at the end it asks and does not stop.
 
 **A forced push came through.** A rule reads the command. It does not see what a script does inside. Protect the branch on your git host too: that is the wall, the rule is the reminder.
+
+This line is a test of the merge rule and never goes to main.
