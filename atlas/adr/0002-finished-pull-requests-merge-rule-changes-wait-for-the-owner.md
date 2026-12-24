@@ -46,13 +46,29 @@ Option 3, by the owner on 2026-12-24. For somebody who copies the kit, a person'
 ## What follows
 
 - **Easier:** finished work does not wait, and a question to the owner means that there is something to decide. A project that copies the kit gets the same judge, with the switch off.
-- **Harder:** `gate` and the reviewer carry what a person's look carried before. The owner has to set `rules` as a required check by hand, after this is on `main`. A gap in the list is a gap in `main`.
+- **Harder:** `gate` and the reviewer carry what a person's look carried before. The owner has to set `rules` as a required check by hand, after this is on `main`, and in a public repository two policies before that. A gap in the list is a gap in `main`.
 - **We decide again** when something gets into `main` that the owner would have stopped, when the owner is asked mostly about nothing, or when agents have accounts of their own.
+
+## Tried on GitHub
+
+On 2026-12-24, after this was on `main`, with [pull request 5](https://github.com/inorbithr/starter-kit/pull/5), which was made for it and closed:
+
+| What | `rules` |
+|---|---|
+| The first run of `merge.yml` | None. The run ended with `startup_failure` and had no job |
+| The same commit after the two policies, an ordinary change | Green |
+| With the label `hold` | Red |
+| The label taken away | Green |
+| A new file in `ci/` | Red, and it named the file and the line for the yes |
+
+**What nobody had seen before:** in a public repository GitHub blocks `pull_request_target` until an Actions policy allows it ([GitHub's page](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target), read on 2026-12-24). So there is one policy for each of the two workflows, for that file only and with only its own events. One policy for all workflows would have opened the event for a later workflow too, and stopped every event that it does not name. `rules` became required after the tries. [The order](../../docs/ci.md#the-order) is for everybody who copies the kit.
+
+`conflicts` ran after the push to `main` and was green. There was nothing to mark.
 
 ## Not proven
 
-- **Nothing here has run on GitHub yet.** The judge was tried with made-up pull requests, and by hand, reading only, on real ones. Workflows with `pull_request_target` run only from `main`, so their first real run comes after the merge.
+- **An owner's yes** on a real change to the rules. The cases are made up.
+- **A real conflict.** `conflicts` has not set its label or written its comment on a real pull request.
 - **Required checks stop mistakes.** They do not stop somebody who may push here and means harm.
 - **Agents who work with the owner's account** can write the yes. A rule in Ahto Term asks a person first. It reads the command, not what a script does inside.
 - **The reviewer's tab** was not watched at work. Ahto Term's own program reads the rule and the type without a complaint, and says that it types the line once the push goes on.
-- **`conflicts`** has not written on a real pull request.

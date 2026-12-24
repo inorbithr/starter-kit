@@ -29,11 +29,12 @@ You want less at first? `scripts/add-to.sh --small ~/code/my-project` brings the
 
 Run it later without `--small` to add the rest. What you have stays as it is.
 
-In your project, do three things:
+In your project, do four things:
 
 1. Open `AGENTS.md` and fill in the three lines under "The project". An agent that knows the test command uses it.
 2. In `ci/checks.json`, put your own commands into `build`, `lint` and `test`. [CI](ci.md#set-it-up) shows the lines.
 3. Commit. Everybody who clones the project now has the same start.
+4. Is it on GitHub? Once the files are on `main`, set up the repository [in this order](ci.md#the-order): policies, one try, then the required checks. In a public one GitHub blocks the check `rules` until you allow it.
 
 The copy brings `mise.toml` and `mise.lock`: the programs that the checks use, and short commands. With [mise](https://mise.jdx.dev/installing-mise.html) 2026.12.2 or newer, everybody who clones your project runs two commands:
 
