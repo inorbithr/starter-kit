@@ -1,0 +1,122 @@
+{
+  "artifact": "art-a983e7f1a1cb5dc34053",
+  "edges": [
+    {
+      "from": "person",
+      "label": "mise install, mise run",
+      "style": "call",
+      "to": "mise"
+    },
+    {
+      "from": "ci",
+      "label": "install, exec",
+      "style": "call",
+      "to": "mise"
+    },
+    {
+      "from": "exec",
+      "label": "install, which, exec",
+      "style": "call",
+      "to": "mise"
+    },
+    {
+      "from": "mise",
+      "label": "stay as they are",
+      "state": "changed",
+      "style": "flow",
+      "to": "own"
+    },
+    {
+      "from": "mise",
+      "label": "the project's programs",
+      "style": "flow",
+      "to": "toml"
+    },
+    {
+      "from": "toml",
+      "label": "no sum, no install",
+      "style": "data",
+      "to": "lock"
+    }
+  ],
+  "height": 400,
+  "kind": "diagram",
+  "nodes": [
+    {
+      "detail": "opens the project's folder",
+      "h": 64,
+      "id": "person",
+      "kind": "person",
+      "name": "A person's shell",
+      "w": 220,
+      "x": 20,
+      "y": 40
+    },
+    {
+      "detail": "MISE_LOCKED once, for every step",
+      "h": 64,
+      "id": "ci",
+      "kind": "cloud",
+      "name": "ci.yml, security.yml",
+      "state": "changed",
+      "w": 220,
+      "x": 20,
+      "y": 180
+    },
+    {
+      "detail": "MISE_LOCKED once, for every call",
+      "h": 64,
+      "id": "exec",
+      "kind": "file",
+      "name": "ci-exec.sh",
+      "state": "changed",
+      "w": 220,
+      "x": 20,
+      "y": 320
+    },
+    {
+      "detail": "finds and fetches programs",
+      "h": 64,
+      "id": "mise",
+      "kind": "app",
+      "name": "mise",
+      "w": 200,
+      "x": 340,
+      "y": 180
+    },
+    {
+      "detail": "[tool_config] locked",
+      "h": 64,
+      "id": "toml",
+      "kind": "file",
+      "name": "mise.toml",
+      "state": "changed",
+      "w": 220,
+      "x": 640,
+      "y": 180
+    },
+    {
+      "detail": "a sha256 for each program",
+      "h": 64,
+      "id": "lock",
+      "kind": "key",
+      "name": "mise.lock",
+      "w": 220,
+      "x": 640,
+      "y": 320
+    },
+    {
+      "detail": "~/.config/mise, not locked by us",
+      "h": 64,
+      "id": "own",
+      "kind": "mac",
+      "name": "The person's own programs",
+      "w": 220,
+      "x": 640,
+      "y": 40
+    }
+  ],
+  "text": "A person's shell (opens the project's folder)\nci.yml, security.yml (MISE_LOCKED once, for every step) (changed)\nci-exec.sh (MISE_LOCKED once, for every call) (changed)\nmise (finds and fetches programs)\nmise.toml ([tool_config] locked) (changed)\nmise.lock (a sha256 for each program)\nThe person's own programs (~/.config/mise, not locked by us)\nA person's shell → mise: mise install, mise run\nci.yml, security.yml → mise: install, exec\nci-exec.sh → mise: install, which, exec\nmise → The person's own programs: stay as they are (changed)\nmise → mise.toml: the project's programs\nmise.toml → mise.lock: no sum, no install",
+  "title": "Whose programs the lock holds for",
+  "width": 876
+}

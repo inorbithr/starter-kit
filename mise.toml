@@ -4,10 +4,12 @@
 # A version moves here and in mise.lock together. CONTRIBUTING.md of the starter kit says how.
 min_version = "2026.12.2"
 
-# A program that mise.lock has no sha256 for is not installed.
+# A program that mise.lock has no sha256 for is not installed. This is about the programs below.
+# "locked" under [settings] would also refuse the ones that you have for yourself.
+[tool_config]
+locked = true
 [settings]
 lockfile = true
-locked = true
 
 [vars]
 # Java is for the specs only. Its version is written here and nowhere else.
@@ -35,8 +37,14 @@ rust = { version = "{{ read_file(path=config_root ~ '/wasm/rust-toolchain.toml')
 description = "Run what CI runs, before you push"
 run = "scripts/ci-local.sh"
 
+# [tool_config] does not reach the tools of a task. So a task with tools is started locked.
 [tasks.specs]
 description = "Check the TLA+ specs with TLC: [-v] [folder] [name]"
+dir = "{{cwd}}"
+run = 'MISE_LOCKED=1 MISE_LOCKED_SCOPES=project mise run --quiet specs:java'
+
+[tasks."specs:java"]
+hide = true
 tools = { java = "{{ vars.spec_java }}" }
 dir = "{{cwd}}"
 run = '"$MISE_PROJECT_ROOT/scripts/spec-check.sh"'

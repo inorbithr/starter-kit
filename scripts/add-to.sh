@@ -39,7 +39,7 @@ mise_files() {
   fi
   part=$(mktemp) || exit 1
   sed '/# kit>/,/# <kit/d' mise.toml > "$part"
-  # [settings] would hold for their programs too. scripts/ci-exec.sh locks ours without it.
+  # These two would hold for their programs too. scripts/ci-exec.sh locks ours without them.
   if [ "$settings" != mise.toml ]; then
     sed '/^# A program that mise.lock/,/^$/d' "$part" > "$part.2" && mv "$part.2" "$part"
   fi

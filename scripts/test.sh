@@ -9,11 +9,13 @@ covered=
 # covers <script>...: the tests below are of these. At the end a script that nobody named fails.
 covers() { covered="$covered $*"; }
 # Nothing of the run or the machine around the tests reaches them.
-unset CI CI_BASE GITHUB_ACTIONS GITHUB_EVENT_NAME
+unset CI CI_BASE GITHUB_ACTIONS GITHUB_EVENT_NAME MISE_LOCKED MISE_LOCKED_SCOPES
 # Some cases run the real programs of mise.toml. The copies of the kit below are trusted for this
 # run only, so that nothing is written down about them.
 command -v mise > /dev/null || { echo "The tests need mise: https://mise.jdx.dev/installing-mise.html" >&2; exit 2; }
 export MISE_TRUSTED_CONFIG_PATHS="$work"
+# And without the programs that you have for yourself.
+export MISE_CONFIG_DIR="$work/no-config"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 ok() { passed=$((passed + 1)); }
@@ -147,7 +149,7 @@ printf '[tools]\n' > "$work/theirs/mise.toml"; cp "$work/theirs/mise.toml" "$wor
 if cmp -s "$work/theirs.toml" "$work/theirs/mise.toml"; then ok; else no "their mise.toml is not changed" ""; fi
 if [ -e "$work/theirs/mise.lock" ]; then no "no lock is put beside their mise.toml" ""; else ok; fi
 beside=$work/theirs/.config/mise/conf.d/starter-kit.toml
-same "the programs come beside it, without settings for theirs" "$(grep -c -e '^ahto = "0' -e '^\[settings\]' "$beside")" 1
+same "the programs come beside it, without settings for theirs" "$(grep -c -e '^ahto = "0' -e '^\[settings\]' -e '^\[tool_config\]' "$beside")" 1
 if out=$(locked "$work/theirs"); then ok; else no "beside their mise.toml: every program is locked" "$out"; fi
 case "$(cd "$work/theirs" && mise tasks ls 2>&1)" in *check*specs*) ok ;; *) no "the tasks come with it" "$(cd "$work/theirs" && mise tasks ls 2>&1)" ;; esac
 (cd "$kit" && scripts/add-to.sh "$work/theirs") > "$work/out"
@@ -283,10 +285,10 @@ rm -rf "$work/fake"; mkdir -p "$work/fake"
 printf '#!/bin/sh\necho "demo ran: $*"; exit "${DEMO_ENDS:-0}"\n' > "$work/fake/demo"
 cat > "$work/fake/mise" <<EOF
 #!/bin/sh
-echo "mise \$* locked=\${MISE_LOCKED:-no}" >> "$work/fake/asked"
+echo "mise \$* locked=\${MISE_LOCKED:-no} for=\${MISE_LOCKED_SCOPES:-all}" >> "$work/fake/asked"
 case \$1 in
   install) [ "\$3" != unlocked ] ;;
-  which) [ "\$2" != elsewhere ] && echo "$work/fake/demo" ;;
+  which) [ "\$3" != elsewhere ] && echo "$work/fake/demo" ;;
   exec) shift 2; exec "\$@" ;;
 esac
 EOF
@@ -294,9 +296,9 @@ chmod +x "$work/fake/mise" "$work/fake/demo"
 repo
 with_fake() { run env PATH="$work/fake:$PATH" "$r/scripts/ci-exec.sh" "$@"; }
 with_fake demo one "two words"; is "runs what mise holds" 0 "demo ran: one two words"
-same "installs, finds and runs, locked" "$(cat "$work/fake/asked")" "mise install --quiet demo locked=1
-mise which demo locked=1
-mise exec -- $work/fake/demo one two words locked=no"
+same "installs, finds and runs, locked" "$(cat "$work/fake/asked")" "mise install --quiet demo locked=1 for=all
+mise which --quiet demo locked=1 for=all
+mise exec -- $work/fake/demo one two words locked=1 for=project"
 DEMO_ENDS=1 with_fake demo; is "ends as the program ends" 1
 with_fake unlocked; is "nothing runs when mise will not install it" 2
 case "$out" in *"demo ran"*) no "it ran all the same" "$out" ;; *) ok ;; esac
@@ -319,6 +321,87 @@ repo; sed 's/^checksum = "sha256:.*/checksum = "sha256:0000000000000000000000000
 apart gitleaks version; is "a download with another sha256" 2 "Checksum mismatch"
 repo; sed '/^checksum = /d' "$kit/mise.lock" > "$r/mise.lock"
 apart gitleaks version; is "a lock without a sha256" 2 "No lockfile checksum"
+
+# Whose programs the lock holds for. A person has a jq of their own that no lock here names.
+# have <program> <version> <what it does>: it is installed for that person, without a download.
+me=$work/me; mkdir -p "$me/.config/mise"; printf '[tools]\njq = "1.7.1"\n' > "$me/.config/mise/config.toml"
+have() {
+  mkdir -p "$me/.local/share/mise/installs/$1/$2"; printf '#!/bin/sh\n%s\n' "$3" > "$me/.local/share/mise/installs/$1/$2/$1"
+  chmod +x "$me/.local/share/mise/installs/$1/$2/$1"
+}
+have jq 1.7.1 'echo "my own jq"'
+as_me() { run env -i HOME="$me" PATH="$PATH" MISE_TRUSTED_CONFIG_PATHS="$work" "$@"; }
+own_tools_stay() {
+  as_me mise -C "$2" ls; is "$1: mise answers" 0 jq
+  case "$out" in *WARN*) no "$1: a warning about the person's own programs" "$out" ;; *) ok ;; esac
+  as_me mise -C "$2" which jq; is "$1: the person's own program is found" 0 "$me/.local/share/mise/installs/jq/1.7.1/jq"
+}
+repo; own_tools_stay "the kit" "$r"
+own_tools_stay "a new project" "$work/mine"
+# What their mise.toml names is theirs too: the kit does not lock it.
+printf '[tools]\njq = "1.7.1"\n' > "$work/theirs/mise.toml"; : > "$me/.config/mise/config.toml"
+own_tools_stay "beside their mise.toml" "$work/theirs"
+printf '[tools]\njq = "1.7.1"\n' > "$me/.config/mise/config.toml"
+# A program that a check starts finds the person's own ones. ci-exec.sh itself does not take one for the project's.
+have gitleaks "$(sed -n 's/^gitleaks = "\(.*\)"/\1/p' "$kit/mise.toml")" jq
+# The others would be fetched now, so this project has only that one.
+sed '/^\[tools\]/,/^\[tasks/{/^\[/!{/^gitleaks/!d;};}' "$kit/mise.toml" > "$r/mise.toml"
+as_me "$r/scripts/ci-exec.sh" gitleaks; is "a check finds the person's own program" 0 "my own jq"
+case "$out" in *WARN*) no "ci-exec.sh warns about the person's own programs" "$out" ;; *) ok ;; esac
+as_me "$r/scripts/ci-exec.sh" jq; is "the person's own program is not the project's" 2 "not in the lockfile"
+case "$out" in *"my own jq"*) no "it was run all the same" "$out" ;; *) ok ;; esac
+# Nor when a check calls ci-exec.sh again, or when your shell has the variable.
+have gitleaks "$(sed -n 's/^gitleaks = "\(.*\)"/\1/p' "$kit/mise.toml")" "exec '$r/scripts/ci-exec.sh' jq"
+as_me "$r/scripts/ci-exec.sh" gitleaks; is "the same from inside a check" 2 "not in the lockfile"
+case "$out" in *"my own jq"*) no "it was run from inside a check" "$out" ;; *) ok ;; esac
+as_me env MISE_LOCKED_SCOPES=project "$r/scripts/ci-exec.sh" jq; is "the same with the variable in the shell" 2 "not in the lockfile"
+
+# By hand, without MISE_LOCKED: the project's programs are locked all the same.
+sed '/^checksum = /d' "$kit/mise.lock" > "$r/mise.lock"; rm -rf "$me/.local/share/mise/installs/gitleaks"
+for how in install 'exec -- true' 'run check'; do
+  # shellcheck disable=SC2086 # the words of a command
+  as_me mise -C "$r" $how; is "mise $how: a program without a sha256" 1 "No lockfile checksum"
+done
+printf '\n[tools.shfmt]\nversion = "3.12.0"\n' >> "$r/mise.toml"
+as_me mise -C "$r" install shfmt; is "mise install: a program that is not locked" 1 "not in the lockfile"
+# The one of a task. Nothing else is left in [tools], so that this one is asked for.
+for d in mine theirs; do
+  f=$work/$d/mise.toml; l=$work/$d/mise.lock
+  [ $d = mine ] || { f=$beside; l=$work/theirs/.config/mise/mise.lock; }
+  sed '/^\[tools\]/,/^$/d' "$f" > "$work/new" && cp "$work/new" "$f"
+  sed '/^checksum = /d' "$kit/mise.lock" > "$l"
+  as_me mise -C "$work/$d" run specs; is "$d: mise run specs: a Java without a sha256" 1 "No lockfile checksum"
+done
+same "nothing was fetched" "$(cd "$me/.local/share/mise/installs" && find . -name jq -prune -o -type f -print)" ""
+
+# Without the variable, "mise exec" and "mise run" fetch what is missing with no lock at all. So a
+# workflow or script that calls mise says it once, for all that follows, and nothing takes it back.
+code_of() { grep -vE '^[[:space:]]*#' "$1"; }
+locks() {
+  [ "$(code_of "$1" | grep -cE 'MISE_LOCKED[^_A-Z]')" = 1 ] || return 1
+  case $1 in
+    *.yml) awk '/^[^ #]/ { top = /^env:/ } top && /^  MISE_LOCKED: "1"/ { found = 1 } END { exit !found }' "$1" ;;
+    *) code_of "$1" | awk '/^export MISE_LOCKED=1$/ { said = 1 } /(^|[^[:alnum:]_.\/-])mise -*[a-z]/ && !/command -v|echo/ && !said { bad = 1 } END { exit bad || !said }' ;;
+  esac
+}
+callers=
+for f in $(cd "$kit" && git ls-files '.github/workflows/*.yml' '*.sh' ':!scripts/test.sh'); do
+  case $f in
+    *.yml) code_of "$kit/$f" | grep -qE '(^|[^[:alnum:]_])mise([^[:alnum:]_.]|$)' || continue ;;
+    *) code_of "$kit/$f" | grep -v echo | grep -qE '(^|[^[:alnum:]_./-])mise -*[a-z]' || continue ;;
+  esac
+  callers="$callers $f"
+  if locks "$kit/$f"; then ok; else no "$f calls mise and does not say MISE_LOCKED once, at the top" ""; fi
+done
+same "who calls mise" "$callers" " .github/workflows/ci.yml .github/workflows/security.yml scripts/ci-exec.sh"
+# The guard itself: left out, only for one step, and taken back later.
+ci=$kit/.github/workflows/ci.yml
+sed '/^  MISE_LOCKED: /d' "$ci" > "$work/1.yml"
+sed '/^  MISE_LOCKED: /d; s/mise exec -- npm ci/MISE_LOCKED=1 mise exec -- npm ci/' "$ci" > "$work/2.yml"
+sed 's/mise exec -- npm ci/MISE_LOCKED=0 mise exec -- npm ci/' "$ci" > "$work/3.yml"
+sed '/^export MISE_LOCKED/d' "$kit/scripts/ci-exec.sh" > "$work/1.sh"
+awk '/^export MISE_LOCKED/ { next } { print } END { print "export MISE_LOCKED=1" }' "$kit/scripts/ci-exec.sh" > "$work/2.sh"
+for f in 1.yml 2.yml 3.yml 1.sh 2.sh; do if locks "$work/$f"; then no "the guard lets $f through" ""; else ok; fi; done
 
 covers scripts/ci-workflows.sh
 repo; stub 'exit 1'; run "$r/scripts/ci-workflows.sh"; is "no workflows" 0 "No workflows here."
