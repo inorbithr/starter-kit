@@ -30,6 +30,10 @@ ahto answers from commits. Read a file you have just changed from disk.
 - A change that a user notices changes its page in `docs/` in the same pull request.
 - A change to a protocol that has a spec in `atlas/specs/` changes the spec too, and `scripts/spec-check.sh` passes.
 
+## Who merges
+
+A person, unless `ci/merge.json` says `"merge": "author"`: then you do, when everything is green, as the skill `before-you-push` in `.ahto/term/skills/` says. A stranger's change, a change to the rules or a weaker check always waits for the owner's yes. Never give that yes yourself, and never take a label `hold` away that somebody else set.
+
 ## Never
 
 - No password, token or key in a file, a commit or a message.

@@ -1,0 +1,50 @@
+# Holds a pull request until an owner says yes to its exact commit, when it changes the rules,
+# weakens a check or is not by somebody who may push here. An ordinary one passes at once. The
+# label "hold" stops any of them. docs/ci.md of the starter kit says who merges and what to set
+# on GitHub.
+#
+# pull_request_target takes this file and the script from main, so a pull request cannot change
+# what judges it. Nothing of the pull request is checked out or run: the script reads its files
+# as text through GitHub's API. Make "rules" a required check beside "gate".
+#
+# Arrangement after ahto's gate-files (github.com/inorbithr/ahto, Apache 2.0).
+name: merge
+
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] main's copy only, never the pull request's code
+    # edited: the text may say now that a check changed, or it goes to another branch.
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review]
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: merge-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # A merge queue holds only what has passed this check already.
+      - if: github.event_name == 'pull_request_target'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            ci
+            docs
+            scripts
+      - if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I scripts/ci-merge.py rules "$PR" "$HEAD"

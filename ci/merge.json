@@ -1,0 +1,15 @@
+{
+  "about": "Who merges, and which files are the rules. scripts/ci-merge.py and scripts/ci-pr.py read main's copy. docs/ci.md of the starter kit explains it.",
+
+  "merge": "author",
+
+  "rule_files": [
+    "ci/", "scripts/", "**/.*/", "**/CODEOWNERS", "**/AGENTS*/", "**/CLAUDE*/",
+    "**/mise.toml", "**/mise.*.toml", "**/mise.lock", "**/mise/", "**/rust-toolchain*", "wasm/build.sh", "atlas/README.md", "atlas/templates/",
+    "**/osv-scanner.toml", "**/zizmor.yml"
+  ],
+
+  "rule_files_once_there": [
+    "**/eslint.config.*", "**/biome.json", "**/biome.jsonc", "**/ruff.toml", "**/mypy.ini", "**/pytest.ini", "**/clippy.toml", "**/detekt.yml"
+  ]
+}

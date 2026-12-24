@@ -41,6 +41,22 @@ steps = [
   { note = "push: {answer} at {time}", if = "continued" },
 ]
 
+# The reviewer's tab reads what is pushed, without being asked. The commits are there by then: a push
+# is a command by itself. When no such tab is open, the push goes on.
+[[workflow]]
+name = "Tell the reviewer about new commits"
+on = "tool.before"
+when = 'tool == Bash and (push ~ "branch" or push ~ "default")'
+steps = [{ type = "New commits are being pushed. Review them.", tab = "Starter: reviewer", enter = true }]
+
+# On GitHub an agent may write under a person's name. So a person is asked before the line that
+# opens a change of the rules (scripts/ci-merge.py) is written.
+[[workflow]]
+name = "Ask before the owner's yes is written"
+on = "tool.before"
+when = 'tool == Bash and command ~ "gate: yes"'
+steps = [{ ask = "Write the owner's yes to a pull request?", timeout = "5m", on_timeout = "deny" }]
+
 # The words only choose which commands undo-check reads; it then decides. It is two rules because a
 # condition holds 400 characters. A test in wasm/undo-check holds the words and the tool together.
 [[workflow]]

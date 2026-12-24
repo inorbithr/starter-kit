@@ -1,6 +1,6 @@
 # CI
 
-Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). [ahto](https://github.com/inorbithr/ahto), which CI downloads, plans and runs them. A check that passed on the same files before does not run again. All of it ends in one job, `gate`.
+Every pull request and every push to `main` runs the checks in [`ci/checks.json`](../ci/checks.json). [ahto](https://github.com/inorbithr/ahto), which CI downloads, plans and runs them. A check that passed on the same files before does not run again. All of it ends in one job, `gate`. A second job, `rules`, says whether the owner has to be asked: see [Who merges](#who-merges).
 
 ```mermaid
 flowchart LR
@@ -9,7 +9,9 @@ flowchart LR
   checks <--> store[(passes from before)]
   checks --> gate{job gate}
   pr --> gate
-  gate -->|green| merge([you may merge])
+  pull([pull request]) --> rules[job rules<br>main's copy, reads only]
+  gate -->|green| merge([it may be merged])
+  rules -->|green| merge
 ```
 
 ## Set it up
@@ -20,9 +22,9 @@ flowchart LR
 scripts/add-to.sh ~/code/my-project
 ```
 
-From `.github/` you get the two workflows and the pull request template. Who owns the code, issue forms and dependency updates are yours to write. It leaves a file of yours alone and says `kept`. If that is your own `.github/workflows/ci.yml`, compare the two by hand. The checks named `kit-` in this kit's `ci/checks.json` are about the kit itself and are not copied.
+From `.github/` you get four workflows and the pull request template. Who owns the code, issue forms and dependency updates are yours to write. It leaves a file of yours alone and says `kept`. If that is your own `.github/workflows/ci.yml`, compare the two by hand. A project with an older copy of the kit does the same for `ci/checks.json`, `scripts/ci-pr.py` and `scripts/ci-pr-test.py`: `scripts/ci-merge.py` needs the new ones. The checks named `kit-` in this kit's `ci/checks.json` are about the kit itself and are not copied.
 
-You want no CI from here? Delete `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `ci/`, `scripts/ci-*` and `.github/PULL_REQUEST_TEMPLATE.md` in your project.
+You want no CI from here? Delete `ci.yml`, `security.yml`, `merge.yml` and `conflicts.yml` in `.github/workflows/`, `ci/`, `scripts/ci-*` and `.github/PULL_REQUEST_TEMPLATE.md` in your project.
 
 **2. Write your commands.** `build`, `lint` and `test` are empty at first. In a Go, Rust, Node or Python project they fail until you fill them in, and they print the line to use:
 
@@ -65,7 +67,82 @@ Guards: this pull request sets CI up.
 
 The second line is needed because this pull request adds the workflows.
 
-**5. Require `gate`.** In the repository's settings on GitHub, protect `main` and make `gate` the only required check. On GitHub's free plan a private repository cannot require a check, so there `gate` can only warn you.
+**5. Say who the owner is.** Write `.github/CODEOWNERS` with a line `* @your-name`. Whom it names for `.github/` can say yes to a change of the rules. Name a person: a team cannot write a comment.
+
+**6. Require `gate` and `rules`.** [What to set on GitHub](#what-to-set-on-github) has the list. On GitHub's free plan a private repository cannot require a check, so there both can only warn you.
+
+## Who merges
+
+| The pull request | What happens |
+|---|---|
+| **An ordinary change**, by somebody who may push here, from a branch of this repository | `rules` is green at once. Who merges is your choice, see below |
+| **A change to the rules or a weaker check**, by anybody, the owner too | `rules` is red until the owner says yes to that exact commit |
+| **A stranger's**: from a fork, by a robot, or by somebody who may not push here | The same |
+
+**The choice** is one line in [`ci/merge.json`](../ci/merge.json):
+
+- `"merge": "person"` is what you get. A person looks and merges.
+- `"merge": "author"`: the author, also when it is an agent, merges without a question once every required check is green. The skill [before-you-push](../.ahto/term/skills/before-you-push/SKILL.md) has the command. This kit's own repository works like that.
+
+The line tells people and agents what to do. The settings below are what holds them to it.
+
+**What is a rule?** The list `rule_files` in the same file, and nowhere else: `ci/`, `scripts/`, every path with a part that begins with a dot, `CODEOWNERS`, the files `AGENTS` and `CLAUDE`, the page and the templates of `atlas/`, and what mise, Rust and the scanners read. It holds itself. A deleted file counts, and so does the old name of a moved one. Add what decides in your project, such as a `Makefile`. The second list, `rule_files_once_there`, names linter settings: the first ones of a project are no loss, a change to them is a question. In both, `*` stays inside a folder, `**/` is any folder or none, and a name that ends with `/` is a file or a whole folder. Capital letters make no difference.
+
+**What is a weaker check?** What `scripts/ci-pr.py` sees: a test that was removed, switched off or emptied. And a pull request whose text has a line `Tests:` or `Guards:`, because such a line says that a check changed. It does not see everything: see [When a check stops you](#when-a-check-stops-you).
+
+**The yes** is a comment on the pull request, by a person whom `CODEOWNERS` names, with this line. The red job prints it, with the commit:
+
+```
+gate: yes <the full commit>
+```
+
+Then run the job again; it prints that command too. A new commit needs a new yes. A comment that was edited does not count.
+
+**To stop a pull request,** also one that is green, give it the label `hold`. It turns `rules` red, with an owner's yes too. Take the label away and `rules` looks again by itself. GitHub lets only people with the triage role or more set labels, so a stranger cannot.
+
+**Two pull requests with the same head commit** share one result on GitHub. So the label `hold` and a line `Tests:` or `Guards:` on the other one count here too. A yes counts only where it was written.
+
+**When it cannot see all,** it does not guess. A list of files that GitHub cuts, at 3000, or more than 200 files that may hold tests wait for the yes. A stranger's tests are not read, because it is held anyway and GitHub answers only so many questions in an hour. When GitHub does not answer, or the pull request changes while it looks, the job is red and says so.
+
+**When main breaks a pull request,** the workflow `conflicts` gives it the label `conflict` and one comment that says how to repair it. Both follow by themselves: after each push to `main`, after a push to a pull request with that label, and every six hours. GitHub itself refuses to merge a conflict.
+
+### Why a pull request cannot judge itself
+
+GitHub takes `ci.yml` from the pull request, so a change could soften its own `gate`. It takes `merge.yml`, the script and the list from `main`, and these hold every change to `ci.yml`. `merge.yml` checks out nothing of the pull request and runs nothing of it. It reads the files as text through GitHub's API, and its token can only read. `conflicts.yml` is the one that may write, on pull requests only, and it reads no file of theirs.
+
+### What to set on GitHub
+
+All of it is in the repository's settings. The kit cannot set it for you.
+
+| Where | Set | Without it |
+|---|---|---|
+| Rules > Rulesets, for the default branch: **Require status checks to pass** | `gate` and `rules`, both with the source **GitHub Actions** | Nothing here stops a merge. The red marks, the yes and `hold` only warn |
+| The same ruleset: **Require a pull request before merging**, **Block force pushes** | On | A push to `main` goes past every check |
+| The same ruleset: **Bypass list** | Empty | Whoever is on it can merge what is red |
+| General > Pull Requests: **Allow auto-merge** and **Allow squash merging** | On, for `"merge": "author"` | GitHub refuses the command of the skill. A person merges |
+| The same ruleset: **Required approvals** | 0 for `"merge": "author"`. 1 for `"merge": "person"` in a team. Nobody can approve their own pull request, so 0 when you work alone | With 0, "a person merges" is a sentence in `AGENTS.md` and no wall |
+| Actions > General: **Workflow permissions** | Read | A workflow that names no rights gets more than it needs |
+| Actions > General: **Approval for running fork pull request workflows** | For all external contributors | A stranger's code runs in `ci.yml` before anybody looked |
+
+Require `rules` only after `merge.yml` is on `main`. Before that nothing reports it, and every pull request waits for ever. One that was open by then needs a push or an edit first.
+
+### What this does not stop
+
+- **Agents who use the owner's account.** GitHub cannot tell them from the owner, so one could write the yes, take `hold` away or change the settings. In Ahto Term a rule asks a person before a command with that line runs, which is good against mistakes. A real wall is an account of their own for the agents, and it is one only when all of this is true:
+  - That account may write and not administer.
+  - The owner's own login is not on the machine user that the agents run as.
+  - `CODEOWNERS` names only the rule files, `/.github/` among them. With `*` every change would wait for a review.
+  - **Require review from Code Owners** is on.
+- **Required checks stop mistakes.** They do not stop somebody who may push here and means harm.
+- **A rule that is not on the list.** A `package.json` or a `pyproject.toml` can switch checks off too. They are not on it, because they change with every new package.
+- **An older `main`.** The checks ran against `main` as it was. **Require branches to be up to date** closes that, and then each merge sends the others around again.
+- **The moment between.** When a text is edited or a label is set after everything was green, GitHub starts `rules` again. Until that run is there, some seconds, the old result stands.
+
+## The reviewer's tab
+
+In Ahto Term the kit brings a tab type, `Starter: reviewer`: an agent that reads and changes nothing. Open it once. Each time an agent in the project pushes, a rule in [`workflows.toml`](../.ahto/term/workflows.toml) tells it, and it answers `pass <commit>`, or `hold <commit>` with the reason. Ahto Term has no trigger for a new commit, so one that is not pushed is not read, and neither is a push from outside Ahto Term. When no such tab is open, the push goes on.
+
+Its word is advice for the author and no check on GitHub. To stop a merge for real, set the label `hold`.
 
 ## The files
 
@@ -74,6 +151,9 @@ The second line is needed because this pull request adds the workflows.
 | `ci/checks.json` | The checks, and the files each one reads | You add or change a command |
 | `mise.toml`, `mise.lock` | The programs and their versions, the commands, and the sha256 of each download | You move to a newer version |
 | `.github/workflows/ci.yml` | The three jobs | Your setup differs (see below) |
+| `ci/merge.json` | Who merges, and which files are the rules | You decide otherwise, or a file of yours decides whether checks pass |
+| `.github/workflows/merge.yml`, `conflicts.yml` | The jobs `rules` and `conflicts` | Rarely |
+| `scripts/ci-merge.py`, `ci-merge-test.py` | What those two run, and its cases | It judges wrongly |
 | `.github/workflows/security.yml` | Once a day: packages with known security holes, and keys anywhere in the history | You want another hour |
 | `scripts/ci-local.sh` | The same checks on your machine | Rarely |
 | `scripts/ci-pr.py`, `ci-pr-test.py` | The pull request's text, tests and guards, and their cases | A gate judges wrongly |
@@ -102,11 +182,15 @@ The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` w
 | `text` | Add the `## Tested` part |
 | `tests`: a test was removed, skipped or emptied | Put it back, or add a line `Tests: why` to the text |
 | `guards`: something that decides whether a pull request passes was changed | Take it out, or add a line `Guards: why` |
+| `rules`: held | The owner says yes, or the reason goes away. With the label `hold`: ask who set it |
+| `rules`: it cannot tell | Run the job again. It says what was missing |
+
+After a line `Tests:` or `Guards:` the pull request also waits for the owner's yes.
 
 `text`, `tests` and `guards` read words and patterns, so they can be wrong. They were run on 300 merged changes from each of 10 public projects (2684 changes by people):
 
 - `tests` stopped 43 of them (1.6%). By a reading of commit subjects and samples, these did remove, skip or replace tests. It asks for one line.
-- `guards` stopped about 268 (10%). They did change CI or lint settings, though most weakened nothing. A change that only moves a pinned version does not count.
+- `guards` stopped about 268 (10%). They did change CI or lint settings, though most weakened nothing. A change that only moves a pinned version does not count. The list was shorter then: today all of `scripts/` and every path with a dot is on it, so it stops more.
 
 `tests` misses a test whose expected value was made weaker, and a real test swapped for an empty one. It can stop a change that moves a check into a helper (outside Go). None of this replaces a review.
 
@@ -133,7 +217,7 @@ In a bigger repository `checks` takes as long as your slowest checks take. In a 
 ## What it costs
 
 - A public repository pays nothing for GitHub's standard runners.
-- A private repository uses your plan's minutes. GitHub rounds each job up to a whole minute, so a run is at least 3 minutes, plus your tests. The daily run is at least 1 minute a day.
+- A private repository uses your plan's minutes. GitHub rounds each job up to a whole minute, so a run is at least 3 minutes, plus your tests, and 1 more for `rules`. An edit of the text or a label starts `rules` again. The daily run is at least 1 minute a day, `conflicts` at least 4.
 - A run of this kit before it used mise: `checks` took 32 seconds and `macos` 27. With mise the programs that a check needs are downloaded in each run. That time has not been measured on GitHub yet.
 - On your machine, a run with nothing changed takes well under a second.
 
@@ -141,4 +225,4 @@ No account or key is needed. `dependencies` sends package names and versions to 
 
 ## What it does not do
 
-It does not deploy, release or publish. It does not measure coverage. In your project it runs on one system, Linux, with one version of your language. It does not check the text of a pull request from Dependabot or Renovate. The language setup steps have not run on GitHub yet; their commands were run by hand in a Linux container.
+It does not deploy, release or publish. It does not measure coverage. In your project it runs on one system, Linux, with one version of your language. It does not check the text of a pull request from Dependabot or Renovate, and those always wait for the owner's yes. The language setup steps have not run on GitHub yet; their commands were run by hand in a Linux container.

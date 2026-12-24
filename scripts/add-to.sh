@@ -57,13 +57,18 @@ mise_files() {
 # First what the small start has, then what only the whole kit brings.
 set -- AGENTS.md CLAUDE.md .mcp.json atlas scripts/check-atlas.sh scripts/check-docs.sh scripts/new-record.sh \
   scripts/spec-check.sh
-[ -n "$small" ] || set -- "$@" .ahto scripts/run-tool.mjs ci 'scripts/ci-*' ':!ci/checks.json' \
-  .github/workflows/security.yml .github/PULL_REQUEST_TEMPLATE.md
+[ -n "$small" ] || set -- "$@" .ahto scripts/run-tool.mjs ci 'scripts/ci-*' ':!ci/checks.json' ':!ci/merge.json' \
+  .github/workflows/security.yml .github/workflows/merge.yml .github/workflows/conflicts.yml .github/PULL_REQUEST_TEMPLATE.md
+# Of the kit's own records only the first is meant for everybody.
+set -- "$@" ':!atlas/adr' ':!atlas/artifacts'
 git ls-files -- "$@" | {
   while IFS= read -r f; do add "$f"; done
+  add atlas/adr/0001-decisions-live-beside-the-code.md
   if [ -z "$small" ]; then
     # The checks named kit- are about the kit itself.
     checks=$(mktemp) && grep -v '"name": "kit-' ci/checks.json > "$checks" && chmod 644 "$checks" && add "$checks" ci/checks.json
+    # A person merges, until somebody in the project decides otherwise.
+    sed 's/"merge": "author"/"merge": "person"/' ci/merge.json > "$checks" && chmod 644 "$checks" && add "$checks" ci/merge.json
     rm -f "$checks"
     # The rest of .github is about the kit itself. So is what stands between "# kit>" and "# <kit" here.
     flow=$(mktemp) && sed '/# kit>/,/# <kit/d' .github/workflows/ci.yml > "$flow" && chmod 644 "$flow" && add "$flow" .github/workflows/ci.yml
@@ -84,5 +89,7 @@ fi
 # .ahto/term/.gitignore keeps local/ to yourself. A project may have one of its own there.
 git -C "$to" check-ignore -q --no-index .ahto/term/local/x ||
   echo "Your .ahto/term/.gitignore does not name local/. Add that line: what is in it is yours alone."
+[ -e "$to/.github/CODEOWNERS" ] || [ -e "$to/CODEOWNERS" ] || [ -e "$to/docs/CODEOWNERS" ] ||
+  echo "Who says yes to a change of the rules? Write it into .github/CODEOWNERS: * @your-name"
 echo "Next: write your build and test commands into AGENTS.md, and build, lint and test into ci/checks.json."
 echo "In a Go, Rust, Node or Python project CI stays red until they are there."
