@@ -24,6 +24,10 @@ concurrency:
   # A newer push to a pull request stops the older run. On main every commit is checked.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# For every step, also one that somebody adds: "mise exec" and "mise run" fetch what is missing too.
+env:
+  MISE_LOCKED: "1" # nothing that has no sha256 in mise.lock
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -65,7 +69,7 @@ jobs:
         run: |
           for name in $NEEDS; do
             if grep -qs "^$name *=" mise.toml .config/mise/conf.d/starter-kit.toml; then
-              MISE_LOCKED=1 mise install "$name"
+              mise install "$name"
             fi
           done
       - if: steps.plan.outputs.need_go == 'true'
@@ -133,7 +137,7 @@ jobs:
           env: false
           add_shims_to_path: false
       - run: |
-          MISE_LOCKED=1 mise install python node
+          mise install python node
           mise exec -- scripts/test.sh
 
   # <kit

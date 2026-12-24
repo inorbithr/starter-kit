@@ -24,6 +24,13 @@ Only messages that really came up, with what helped. Add yours the same way: the
 
 **`Config files in ... are not trusted.`** mise asks before it reads a project's file that can run things. Read `mise.toml`, then run `mise trust` in the project. It trusts that project and no other.
 
+**`mise WARN  Failed to resolve tool version list for go: [~/.config/mise/config.toml] go@latest: go@latest is not in the lockfile`** in each new shell, and your own `go` is not found in this folder. The project has an older `mise.toml` of this kit. Its line `locked = true` under `[settings]` holds for your programs too. Take that line out and put these two above `[settings]`. Do not follow the hint in the message.
+
+```toml
+[tool_config]
+locked = true
+```
+
 **`... is not in the lockfile`** or **`No lockfile checksum found`** A program in `mise.toml` has no sum in `mise.lock`, so it is not installed. Run `mise lock` and commit the lock.
 
 ## ahto

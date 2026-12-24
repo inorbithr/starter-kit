@@ -53,7 +53,13 @@ It needs git, curl, [mise](https://mise.jdx.dev/installing-mise.html) 2026.12.2 
 
 Without mise it says one line with where to get it and ends with 2. You can still write records with `scripts/new-record.sh`, check them with `scripts/check-atlas.sh` and the links with `scripts/check-docs.sh`, and break specs with `scripts/spec-check.sh` if you have Java 11 or newer. CI runs all checks for you.
 
-**What is checked, and when.** mise checks a download against the sha256 in `mise.lock` when it installs a program, and CI refuses one that has none there. It does not read the installed file again before each run. Somebody who can write into mise's folder on your machine can change what runs.
+**What is checked, and when.** mise checks a download against the sha256 in `mise.lock` when it installs a program. One that has none there is refused: in CI, by `scripts/ci-exec.sh`, and by `[tool_config]` in `mise.toml` when you run mise by hand. By hand it does not reach what a `.tool-versions` file or a `mise.toml` in a subfolder names: `mise install` and `mise run` fetch that without a sum, unless you set `MISE_LOCKED=1`. mise does not read the installed file again before each run. Somebody who can write into mise's folder on your machine can change what runs.
+
+**Your own programs stay yours.** The lock is for the project's programs. What you have in `~/.config/mise/config.toml` works in this folder as everywhere else. `mise install` also gets what is missing of those. For the project's alone:
+
+```sh
+MISE_LOCKED=1 MISE_IGNORED_CONFIG_PATHS=~/.config/mise mise install
+```
 
 The lock holds sums for Linux and macOS, x86_64 and arm64. It holds none for Windows, and the scripts were not run there. Use WSL.
 
@@ -201,7 +207,7 @@ Its word is advice for the author and no check on GitHub. To stop a merge for re
 Things you may need to change:
 
 - **Another setup.** `ci.yml` gets a program or language only when a check that will run `needs` it: from mise when `mise.toml` names it, and Go from your `go.mod`. It uses `npm ci` and `requirements.txt`. For pnpm, yarn or an editable Python install, change that step. For another toolchain, add it to `mise.toml`, run `mise lock` and give the check `"needs": ["java"]`.
-- **Your own `mise.toml`.** `add-to.sh` leaves it alone and writes the kit's programs and commands into `.config/mise/conf.d/starter-kit.toml`, with their sums in `.config/mise/mise.lock`. mise reads both files. Where both name the same program or task, yours wins. CI and these scripts refuse a program that has no sum in the lock.
+- **Your own `mise.toml`.** `add-to.sh` leaves it alone and writes the kit's programs and commands into `.config/mise/conf.d/starter-kit.toml`, with their sums in `.config/mise/mise.lock`. mise reads both files. Where both name the same program or task, yours wins. It does not lock your programs. But CI and these scripts refuse one that has no sum in a lock, so run `mise lock` once for yours. `mise install` by hand is as strict only with `MISE_LOCKED=1`.
 - **No `atlas/`.** Delete the `records` line. It fails without the folder, and also on records that do not follow this kit's templates.
 - **Variables.** A check gets a cleaned environment with no tokens or passwords. Name each variable of your own in `env`.
 - **Inputs.** A stored pass is reused while the check's `inputs` are unchanged. If a test reads a `.md` file, something in `docs/`, or a toolchain version that no input holds, add it to the inputs.
