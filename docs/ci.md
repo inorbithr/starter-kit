@@ -69,7 +69,7 @@ The second line is needed because this pull request adds the workflows.
 
 **5. Say who the owner is.** Write `.github/CODEOWNERS` with a line `* @your-name`. Whom it names for `.github/` can say yes to a change of the rules. Name a person: a team cannot write a comment.
 
-**6. Require `gate` and `rules`.** [What to set on GitHub](#what-to-set-on-github) has the list. On GitHub's free plan a private repository cannot require a check, so there both can only warn you.
+**6. Set up GitHub, in this order:** the files on `main`, two policies if the repository is public, one try, and only then `gate` and `rules` as required. [What to set on GitHub](#what-to-set-on-github) has the list and [the order](#the-order). On GitHub's free plan a private repository cannot require a check, so there both can only warn you.
 
 ## Who merges
 
@@ -100,7 +100,7 @@ Then run the job again; it prints that command too. A new commit needs a new yes
 
 **To stop a pull request,** also one that is green, give it the label `hold`. It turns `rules` red, with an owner's yes too. Take the label away and `rules` looks again by itself. GitHub lets only people with the triage role or more set labels, so a stranger cannot.
 
-**Two pull requests with the same head commit** share one result on GitHub. So the label `hold` and a line `Tests:` or `Guards:` on the other one count here too. A yes counts only where it was written.
+**Two pull requests with the same head commit** share one result on GitHub. So the label `hold` and a line `Tests:` or `Guards:` on the other one count here too. A yes counts only where it was written. A stranger can open such a pull request too, from a fork with a commit of ours as its head. Its red result then lands on ours and only delays it: close theirs and run our job again.
 
 **When it cannot see all,** it does not guess. A list of files that GitHub cuts, at 3000, or more than 200 files that may hold tests wait for the yes. A stranger's tests are not read, because it is held anyway and GitHub answers only so many questions in an hour. When GitHub does not answer, or the pull request changes while it looks, the job is red and says so.
 
@@ -116,6 +116,7 @@ All of it is in the repository's settings. The kit cannot set it for you.
 
 | Where | Set | Without it |
 |---|---|---|
+| Actions > **Policies**, in a public repository: [two policies](#the-two-policies), one for `merge.yml` and one for `conflicts.yml` | Each names that one file and the events it may use | GitHub blocks both on a pull request: the run ends with `startup_failure`, has no job, and `rules` never reports |
 | Rules > Rulesets, for the default branch: **Require status checks to pass** | `gate` and `rules`, both with the source **GitHub Actions** | Nothing here stops a merge. The red marks, the yes and `hold` only warn |
 | The same ruleset: **Require a pull request before merging**, **Block force pushes** | On | A push to `main` goes past every check |
 | The same ruleset: **Bypass list** | Empty | Whoever is on it can merge what is red |
@@ -124,7 +125,44 @@ All of it is in the repository's settings. The kit cannot set it for you.
 | Actions > General: **Workflow permissions** | Read | A workflow that names no rights gets more than it needs |
 | Actions > General: **Approval for running fork pull request workflows** | For all external contributors | A stranger's code runs in `ci.yml` before anybody looked |
 
-Require `rules` only after `merge.yml` is on `main`. Before that nothing reports it, and every pull request waits for ever. One that was open by then needs a push or an edit first.
+#### The two policies
+
+In a public repository GitHub blocks the event `pull_request_target` until a policy allows it. That is a good default: a workflow with this event that runs a stranger's code can give away the repository. These two [run nothing of the pull request](#why-a-pull-request-cannot-judge-itself). A private repository does not need the policies. Make them before you turn one public.
+
+In Settings > Actions > Policies, make one policy for each file, with the enforcement **Active**, that file as the only target, and these events:
+
+| Target | Events |
+|---|---|
+| `.github/workflows/merge.yml` | `pull_request_target`, `merge_group` |
+| `.github/workflows/conflicts.yml` | `push`, `schedule`, `pull_request_target` |
+
+Never leave the target out. Such a policy is for every workflow, and an event that it does not name stops working, `push` in `ci.yml` too.
+
+Or from a shell, in the project's folder, as somebody who administers the repository:
+
+```sh
+allow() {
+  gh api 'repos/{owner}/{repo}/actions/policies' --input - <<END
+{"name": "$1 may use pull_request_target", "enforcement": "active",
+ "conditions": {"workflow_path": {"include": [".github/workflows/$1.yml"], "exclude": []}},
+ "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": [$2]}}]}
+END
+}
+allow merge '"pull_request_target", "merge_group"'
+allow conflicts '"push", "schedule", "pull_request_target"'
+```
+
+`gh api 'repos/{owner}/{repo}/actions/policies'` shows what is there. GitHub's own pages: [Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target) and [Governing execution of GitHub Actions workflows](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution).
+
+#### The order
+
+1. **The files on `main`.** Both workflows run only from there.
+2. **The policies**, in a public repository.
+3. **One try**, on a pull request of your own that you do not merge. Look at `rules` each time:
+   - An ordinary change, such as a word in a page of `docs/`: green.
+   - The label `hold`: red. Take it away: green again.
+   - A changed rule file, such as a new file in `ci/`: red, and the job names the file.
+4. **Then require `rules`.** Before it reports, every pull request would wait for ever. One that was open earlier needs a push or an edit first.
 
 ### What this does not stop
 
@@ -184,6 +222,7 @@ The kit has one job more, `macos`: it runs `scripts/test.sh` there, and `gate` w
 | `guards`: something that decides whether a pull request passes was changed | Take it out, or add a line `Guards: why` |
 | `rules`: held | The owner says yes, or the reason goes away. With the label `hold`: ask who set it |
 | `rules`: it cannot tell | Run the job again. It says what was missing |
+| `rules` never reports, and the run of `merge.yml` ends with `startup_failure` | A public repository without [the policies](#the-two-policies). Make them, then push or edit the text |
 
 After a line `Tests:` or `Guards:` the pull request also waits for the owner's yes.
 

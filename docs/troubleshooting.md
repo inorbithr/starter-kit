@@ -12,6 +12,10 @@ Only messages that really came up, with what helped. Add yours the same way: the
 
 **`The specs are checked with Java 11 or newer, and it is not here.`** Only `spec-check.sh` needs Java, and only when a project has specs.
 
+## GitHub
+
+**`startup_failure`** on `.github/workflows/merge.yml`. The run has no job and no log, and the check `rules` never reports. In a public repository GitHub blocks the event `pull_request_target` until a policy allows it. `conflicts.yml` needs one too. Make [the two policies](ci.md#the-two-policies), then push or edit the pull request's text. When `rules` is required already, every pull request waits until then.
+
 ## mise
 
 **`This needs mise, which gets the programs of mise.toml`** Install it from the address in the message, 2026.12.2 or newer, and run the command again. Your shell does not need to "activate" mise: the scripts call it by name, so it has to be on `PATH`, also for a git hook or an agent.
