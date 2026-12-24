@@ -1,0 +1,178 @@
+{
+  "artifact": "art-39e59b7df3622118e6cf",
+  "edges": [
+    {
+      "from": "own",
+      "style": "flow",
+      "to": "rules"
+    },
+    {
+      "from": "rule",
+      "style": "flow",
+      "to": "rules"
+    },
+    {
+      "from": "other",
+      "style": "flow",
+      "to": "rules"
+    },
+    {
+      "from": "list",
+      "label": "read by",
+      "state": "new",
+      "style": "data",
+      "to": "rules"
+    },
+    {
+      "from": "hold",
+      "label": "stops",
+      "state": "new",
+      "style": "fail",
+      "to": "rules"
+    },
+    {
+      "from": "rules",
+      "label": "holds the last two",
+      "state": "new",
+      "style": "event",
+      "to": "owner"
+    },
+    {
+      "from": "owner",
+      "label": "opens",
+      "state": "new",
+      "style": "flow",
+      "to": "github"
+    },
+    {
+      "from": "rules",
+      "label": "ordinary: green",
+      "state": "new",
+      "style": "flow",
+      "to": "github"
+    },
+    {
+      "from": "gate",
+      "label": "green",
+      "style": "flow",
+      "to": "github"
+    },
+    {
+      "from": "github",
+      "label": "author or person",
+      "style": "flow",
+      "to": "main"
+    }
+  ],
+  "height": 500,
+  "kind": "diagram",
+  "nodes": [
+    {
+      "detail": "by somebody who may push here",
+      "h": 64,
+      "id": "own",
+      "kind": "person",
+      "name": "Ordinary change",
+      "w": 250,
+      "x": 20,
+      "y": 60
+    },
+    {
+      "detail": "by anybody, the owner too",
+      "h": 64,
+      "id": "rule",
+      "kind": "person",
+      "name": "Rules or a weaker check",
+      "w": 250,
+      "x": 20,
+      "y": 180
+    },
+    {
+      "detail": "a fork, a robot, no right to push",
+      "h": 64,
+      "id": "other",
+      "kind": "person",
+      "name": "A stranger's change",
+      "w": 250,
+      "x": 20,
+      "y": 300
+    },
+    {
+      "detail": "main's copy: the rule files",
+      "h": 64,
+      "id": "list",
+      "kind": "file",
+      "name": "ci/merge.json",
+      "state": "new",
+      "w": 240,
+      "x": 370,
+      "y": 20
+    },
+    {
+      "detail": "main's copy, reads only",
+      "h": 64,
+      "id": "rules",
+      "kind": "gateway",
+      "name": "Check: rules",
+      "state": "new",
+      "w": 240,
+      "x": 370,
+      "y": 180
+    },
+    {
+      "detail": "build, lint, tests, text",
+      "h": 64,
+      "id": "gate",
+      "kind": "test",
+      "name": "Check: gate",
+      "w": 240,
+      "x": 370,
+      "y": 420
+    },
+    {
+      "detail": "keeps rules red, yes or not",
+      "h": 64,
+      "id": "hold",
+      "kind": "key",
+      "name": "Label: hold",
+      "state": "new",
+      "w": 240,
+      "x": 370,
+      "y": 310
+    },
+    {
+      "detail": "a comment with the full commit",
+      "h": 64,
+      "id": "owner",
+      "kind": "person",
+      "name": "The owner's yes",
+      "state": "new",
+      "w": 240,
+      "x": 740,
+      "y": 60
+    },
+    {
+      "detail": "requires gate and rules",
+      "h": 64,
+      "id": "github",
+      "kind": "web",
+      "name": "GitHub's ruleset",
+      "state": "changed",
+      "w": 240,
+      "x": 740,
+      "y": 300
+    },
+    {
+      "h": 64,
+      "id": "main",
+      "kind": "db",
+      "name": "main",
+      "w": 130,
+      "x": 1180,
+      "y": 300
+    }
+  ],
+  "text": "Ordinary change (by somebody who may push here)\nRules or a weaker check (by anybody, the owner too)\nA stranger's change (a fork, a robot, no right to push)\nci/merge.json (main's copy: the rule files) (new)\nCheck: rules (main's copy, reads only) (new)\nCheck: gate (build, lint, tests, text)\nLabel: hold (keeps rules red, yes or not) (new)\nThe owner's yes (a comment with the full commit) (new)\nGitHub's ruleset (requires gate and rules) (changed)\nmain\nOrdinary change → Check: rules\nRules or a weaker check → Check: rules\nA stranger's change → Check: rules\nci/merge.json → Check: rules: read by (new)\nLabel: hold → Check: rules: stops (new)\nCheck: rules → The owner's yes: holds the last two (new)\nThe owner's yes → GitHub's ruleset: opens (new)\nCheck: rules → GitHub's ruleset: ordinary: green (new)\nCheck: gate → GitHub's ruleset: green\nGitHub's ruleset → main: author or person",
+  "title": "Starter kit: who decides a merge",
+  "width": 1326
+}

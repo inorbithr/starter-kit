@@ -225,9 +225,7 @@ GUARDS_GOOD = {
     "documents": [("docs/ci.md", "docs/ci.md"), ("README.md", "README.md")],
     "a record": [(None, "atlas/adr/0004-prices-are-whole-cents.md")],
     "a lock file with its manifest": [("go.sum", "go.sum"), ("go.mod", "go.mod")],
-    "an issue form": [(None, ".github/ISSUE_TEMPLATE/bug.yml")],
-    "the first linter rules of a project": [(None, ".golangci.yml")],
-    "a script that is no check": [("scripts/release.sh", "scripts/release.sh")],
+    "the first linter rules of a project": [(None, "eslint.config.js")],
     "a folder that is only called ci": [("src/ci/report.py", "src/ci/report.py")],
     "a file that only sounds like it": [("src/workflows/order.ts", "src/workflows/order.ts")],
     "the project's settings": [("package.json", "package.json")],
@@ -247,6 +245,11 @@ GUARDS_BAD = {
     "looser linter rules": [(".golangci.yml", ".golangci.yml")],
     "linter rules of a part": [("web/eslint.config.js", "web/eslint.config.js")],
     "who must say yes": [(".github/CODEOWNERS", None)],
+    "who merges, and this list": [("ci/merge.json", "ci/merge.json")],
+    "any script": [("scripts/release.sh", "scripts/release.sh")],
+    "a folder with a dot, deep inside": [(None, "web/app/.config/deep/rules.txt")],
+    "what agents read": [("web/AGENTS.md", "web/AGENTS.md")],
+    "in capital letters": [("CI/Checks.json", "CI/Checks.json")],
     "the stops for agents": [(".ahto/term/workflows.toml", ".ahto/term/workflows.toml")],
 }
 
@@ -260,11 +263,14 @@ KNOWN = {
 
 def main():
     wrong, count = [], 0
+    with open(os.path.join(HERE, "..", pr.RULES), encoding="utf-8") as f:
+        rules = f.read()
+    listed = pr.read_rules(rules)
     alarms, missed = {}, {}
     for gate, judge, good, bad in (
         ("text", pr.check_text, TEXT_GOOD, TEXT_BAD),
         ("tests", pr.check_tests, TESTS_GOOD, TESTS_BAD),
-        ("guards", pr.check_guards, GUARDS_GOOD, GUARDS_BAD),
+        ("guards", lambda changed: pr.check_guards(changed, listed), GUARDS_GOOD, GUARDS_BAD),
     ):
         alarms[gate] = missed[gate] = 0
         for cases, stop in ((good, False), (bad, True)):
@@ -310,14 +316,30 @@ def main():
     if pr.lone_locks([("yarn.lock", "yarn.lock"), ("package.json", "package.json")]):
         wrong.append("a lock file with its manifest was pointed out")
 
-    count += whole_run(wrong)
+    for glob, path, want in (
+        ("ci/", "ci/a/b.json", True), ("ci/", "ci", True), ("ci/", "circle.yml", False), ("/ci/", "ci/a", True), ("scripts/ci-*", "scripts/ci-a.sh", True),
+        ("scripts/ci-*", "scripts/ci-a/b.sh", False), ("src/**", "src/a/b.py", True), ("**/x.toml", "x.toml", True), ("**/x.toml", "a/b/x.toml", True),
+        ("**/x.toml", "a/xx.toml", False), ("**/x.toml", "a/xatoml", False), ("**/.*/", "a/.b", True), ("**/.*/", "a/.b/c", True), ("**/.*/", "a/b.c", False),
+    ):
+        count += 1
+        if bool(pr.pattern(glob).fullmatch(path)) != want:
+            wrong.append(f"pattern/{glob} and {path}")
+    for name, text in (("no switch", "{}"), ("another word", rules.replace('"merge": "', '"merge": "x')), ("a name for everything", rules.replace('"ci/"', '"*"')), ("no list", '{"merge": "person"}'), ("no JSON", "x")):
+        count += 1
+        try:
+            pr.read_rules(text)
+            wrong.append(f"{pr.RULES} with {name} was taken")
+        except ValueError:
+            pass
+
+    count += whole_run(wrong, rules)
     for line in wrong:
         print("WRONG", line)
     print(f"{count} cases, {len(wrong)} wrong")
     return 1 if wrong else 0
 
 
-def whole_run(wrong):
+def whole_run(wrong, rules):
     """The whole script in a real repository, as CI starts it."""
     with tempfile.TemporaryDirectory() as folder:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GITHUB_"))}
@@ -340,20 +362,27 @@ def whole_run(wrong):
         run("git", "init", "-q", "-b", "main")
         write("a name with ünicode/cart_test.go", GO + GO_ADD + GO_EMPTY)
         write("ci/checks.json", "{}")
+        write("ci/merge.json", rules)
         run("git", "add", ".")
         run("git", "commit", "-qm", "start")
         run("git", "checkout", "-qb", "change")
         write("a name with ünicode/cart_test.go", GO + GO_ADD)
         write("ci/checks.json", '{"checks": []}')
+        # A change that empties the list is judged by main's.
+        write("ci/merge.json", '{"merge": "author", "rule_files": [], "rule_files_once_there": []}')
         run("git", "commit", "-qam", "change")
         write(".git/bare.md", "## Tested\n`go test ./...` passes\n")
         write(".git/said.md", "## Tested\n`go test ./...` passes\n\nTests: an empty cart cannot happen any more\nGuards: there is nothing left to check\n")
         out = run(*judge, ".git/bare.md", code=1)
-        for part in ("ünicode/cart_test.go: the test TestEmpty was removed", "ci/checks.json", "Tests: <why>", "Guards: <why>"):
+        for part in ("ünicode/cart_test.go: the test TestEmpty was removed", "ci/checks.json", "ci/merge.json", "Tests: <why>", "Guards: <why>"):
             if part not in out:
                 wrong.append(f"the whole run did not say {part!r}:\n{out}")
         run(*judge, ".git/said.md", code=0)
-    return 3
+        run("git", "rm", "-q", "--cached", "ci/merge.json")
+        run("git", "commit", "-qm", "no list")
+        judge[judge.index("main")] = "HEAD"
+        run(*judge, ".git/said.md", code=2)
+    return 4
 
 
 if __name__ == "__main__":

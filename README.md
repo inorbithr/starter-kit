@@ -67,6 +67,8 @@ Three [small tools](docs/tools.md) look closer. One finds the key or the breakpo
 
 On GitHub, [one job](docs/ci.md) says whether a pull request may be merged. It looks for keys, for packages with known security holes and for tests that were removed or skipped, and it runs your own build and tests. What passed on the same files before does not run again.
 
+A second one says [who merges](docs/ci.md#who-merges). A person, until you decide that finished work may merge itself. A stranger's change and a change to the rules wait for your yes either way.
+
 ## What you need
 
 | Part | Works with |

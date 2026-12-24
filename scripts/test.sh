@@ -106,7 +106,7 @@ bad "an empty template is not a finished record" "is empty" 99
 # add-to.sh
 covers scripts/add-to.sh
 mkdir "$work/mine"; git -C "$work/mine" init -q; echo "mine" > "$work/mine/AGENTS.md"
-if (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/out"; then ok; else no "add-to.sh" "$(cat "$work/out")"; fi
+if (cd "$kit" && scripts/add-to.sh "$work/mine") > "$work/first"; then ok; else no "add-to.sh" "$(cat "$work/first")"; fi
 same "a file that is there stays" "$(cat "$work/mine/AGENTS.md")" mine
 if "$work/mine/scripts/check-atlas.sh" > "$work/out"; then ok; else no "the copy passes its own check" "$(cat "$work/out")"; fi
 if (cd "$kit" && scripts/add-to.sh "$work") > /dev/null; then no "a folder that is no repository"; else ok; fi
@@ -115,12 +115,19 @@ if (cd "$kit" && scripts/add-to.sh "$work/nowhere") > /dev/null; then no "a fold
 if (cd "$kit" && scripts/add-to.sh "$kit") > /dev/null; then no "the kit into itself"; else ok; fi
 same "the kit's own checks stay here" "$(grep -c '"kit-' "$work/mine/ci/checks.json")" 0
 if python3 -m json.tool "$work/mine/ci/checks.json" > /dev/null; then ok; else no "the copied checks.json can be read" ""; fi
-for f in $(cd "$kit" && git ls-files .github/workflows/security.yml .github/PULL_REQUEST_TEMPLATE.md 'scripts/ci-*'); do
+for f in $(cd "$kit" && git ls-files .github/workflows/security.yml .github/workflows/merge.yml .github/workflows/conflicts.yml \
+  .github/PULL_REQUEST_TEMPLATE.md 'scripts/ci-*'); do
   if cmp -s "$kit/$f" "$work/mine/$f"; then ok; else no "$f is copied as it is" ""; fi
 done
 same "no other file of .github" "$(cd "$work/mine" && find .github -type f | LC_ALL=C sort)" ".github/PULL_REQUEST_TEMPLATE.md
 .github/workflows/ci.yml
+.github/workflows/conflicts.yml
+.github/workflows/merge.yml
 .github/workflows/security.yml"
+same "a person merges in a copy" "$(grep '"merge":' "$work/mine/ci/merge.json")" '  "merge": "person",'
+same "the same rule files as here" "$(grep -v '"merge":' "$work/mine/ci/merge.json")" "$(grep -v '"merge":' "$kit/ci/merge.json")"
+same "no record about the kit itself" "$(cd "$work/mine/atlas" && find adr artifacts -type f 2> /dev/null)" adr/0001-decisions-live-beside-the-code.md
+case "$(cat "$work/first")" in *"Write it into .github/CODEOWNERS"*) ok ;; *) no "it asks for an owner" "$(cat "$work/first")" ;; esac
 for f in CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md; do
   if [ -e "$work/mine/$f" ]; then no "$f stays here" ""; else ok; fi
 done
@@ -231,7 +238,7 @@ is() {
 repo() {
   r=$work/r; rm -rf "$r"; mkdir -p "$r/scripts" "$r/ci"
   git -C "$r" init -q; git -C "$r" symbolic-ref HEAD refs/heads/main
-  cp "$kit"/scripts/ci-* "$r/scripts/"; cp "$kit/mise.toml" "$kit/mise.lock" "$r/"; mkdir "$r/wasm"; cp "$kit/wasm/rust-toolchain.toml" "$r/wasm/"
+  cp "$kit"/scripts/ci-* "$r/scripts/"; cp "$kit/ci/merge.json" "$r/ci/"; cp "$kit/mise.toml" "$kit/mise.lock" "$r/"; mkdir "$r/wasm"; cp "$kit/wasm/rust-toolchain.toml" "$r/wasm/"
   printf '.cache/\n__pycache__/\n' > "$r/.gitignore"
 }
 commit() { git -C "$r" add -A && git -C "$r" commit -q --allow-empty -m "$1"; }
@@ -387,8 +394,9 @@ stub '[ "$2" = version ]'; commit red; run "$r/scripts/ci-local.sh" --text "$wor
 stub 'exit 2'; commit no-ahto; run "$r/scripts/ci-local.sh"; is "no ahto to be had" 2
 
 # The pull request's gate has its own cases. The template must pass it once it is filled in.
-covers scripts/ci-pr.py scripts/ci-pr-test.py
+covers scripts/ci-pr.py scripts/ci-pr-test.py scripts/ci-merge.py scripts/ci-merge-test.py
 run python3 "$kit/scripts/ci-pr-test.py"; is "the cases of ci-pr.py" 0
+run python3 "$kit/scripts/ci-merge-test.py"; is "the cases of ci-merge.py" 0
 repo; commit one; git -C "$r" update-ref refs/remotes/origin/main HEAD; echo x > "$r/a.txt"; commit two
 template=$kit/.github/PULL_REQUEST_TEMPLATE.md
 cd "$r" || exit 1

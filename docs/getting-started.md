@@ -13,7 +13,8 @@ scripts/add-to.sh ~/code/my-project
 It lists each file and ends like this:
 
 ```
-58 copied, 0 left alone.
+63 copied, 0 left alone.
+Who says yes to a change of the rules? Write it into .github/CODEOWNERS: * @your-name
 Next: write your build and test commands into AGENTS.md, and build, lint and test into ci/checks.json.
 In a Go, Rust, Node or Python project CI stays red until they are there.
 ```

@@ -46,12 +46,17 @@ def section(text, title):
     return found.group(1) if found else None
 
 
+def said(text, word):
+    """What stands after each line "Tests: ..." or "Guards: ..."."""
+    return [
+        found.group(1).strip()
+        for found in re.finditer(rf"^[ \t>*_-]*{word}[ \t]*[*_]*[ \t]*:[*_]*[ \t]*(.*)$", plain(text), re.M | re.I)
+    ]
+
+
 def reason(text, word):
-    """What stands after a line "Tests: ..." or "Guards: ...", when it says something."""
-    for found in re.finditer(rf"^[ \t>*_-]*{word}[ \t]*[*_]*[ \t]*:[*_]*[ \t]*(.+)$", plain(text), re.M | re.I):
-        if len(re.findall(r"\w+", found.group(1))) >= 3:
-            return found.group(1).strip()
-    return None
+    """The first of them that says something."""
+    return next((words for words in said(text, word) if len(re.findall(r"\w+", words)) >= 3), None)
 
 
 def check_text(text):
@@ -256,15 +261,30 @@ def check_tests(files):
 
 # ---------------------------------------------------------------- the guards
 
-GUARDS = re.compile(
-    r"^(\.github/(workflows|actions)/|\.github/CODEOWNERS$|CODEOWNERS$|docs/CODEOWNERS$|ci/|scripts/ci-|\.?mise\.toml$|mise\.lock$|\.config/mise/|scripts/check-"
-    r"|\.ahto/term/workflows\.toml$|(.*/)?(\.gitleaks\.toml|\.gitleaksignore|osv-scanner\.toml|\.?zizmor\.yml)$)"
-)
-# Rules of linters and test runners. A new one is no loss, so only a change to one counts.
-RULES = re.compile(
-    r"^(.*/)?(\.golangci\.\w+|\.eslintrc(\.\w+)?|\.eslintignore|eslint\.config\.\w+|biome\.jsonc?|\.?ruff\.toml|\.flake8|\.pylintrc"
-    r"|mypy\.ini|pytest\.ini|\.?clippy\.toml|\.rubocop\.yml|\.swiftlint\.yml|detekt\.yml|\.pre-commit-config\.yaml)$"
-)
+RULES = "ci/merge.json"
+
+
+def pattern(glob):
+    """One name of ci/merge.json: * stays inside a folder, ** does not, **/ is any folder or none,
+    and a name that ends with / is that file or whole folder. Capital letters make no difference."""
+    parts = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}
+    body = "".join(parts.get(part) or re.escape(part) for part in re.split(r"(\*\*/|\*\*|\*)", glob.strip("/")))
+    return re.compile(body + ("(?:/.*)?" if glob.endswith("/") else ""), re.I | re.S)
+
+
+def read_rules(text):
+    """What ci/merge.json holds, or a ValueError that says what is wrong with it."""
+    rules = json.loads(text)
+    if not isinstance(rules, dict) or rules.get("merge") not in ("person", "author"):
+        raise ValueError(f'{RULES}: "merge" must be "person" or "author"')
+    for name in ("rule_files", "rule_files_once_there"):
+        globs = rules.get(name)
+        if not isinstance(globs, list) or not all(isinstance(glob, str) and glob.strip("*/") for glob in globs):
+            raise ValueError(f'{RULES}: "{name}" must be a list of file names')
+        rules[name] = [pattern(glob) for glob in globs]
+    return rules
+
+
 LOCKS = {
     "go.sum": ["go.mod"],
     "Cargo.lock": ["Cargo.toml"],
@@ -280,11 +300,13 @@ LOCKS = {
 }
 
 
-def check_guards(changed):
-    """changed: a list of (old path or None, new path or None)."""
+def check_guards(changed, rules):
+    """changed: a list of (old path or None, new path or None). rules: what read_rules answers."""
     hits = []
     for old, new in changed:
-        if any(GUARDS.search(path) for path in (old, new) if path) or (old and RULES.search(old)):
+        named = any(glob.fullmatch(path) for glob in rules["rule_files"] for path in (old, new) if path)
+        # The first linter rules of a project are no loss, so only a change to some counts.
+        if named or (old and any(glob.fullmatch(old) for glob in rules["rule_files_once_there"])):
             hits.append(new or old)
     return sorted(set(hits))
 
@@ -336,6 +358,11 @@ def read_change(base):
     return changed
 
 
+def has_tests(old, new):
+    """Whether check_tests has to see this file."""
+    return bool(language(old) or language(new) or (new is None and TEST_FILE.search(old)))
+
+
 def content(commit, path):
     return git("show", f"{commit}:{path}").decode("utf-8", "replace")
 
@@ -370,7 +397,7 @@ def main():
     files = [
         (old, new, content(base, old) if old else "", content("HEAD", new) if new else "")
         for old, new in changed
-        if language(old) or language(new) or (new is None and TEST_FILE.search(old))
+        if has_tests(old, new)
     ]
 
     bad = 0
@@ -389,7 +416,13 @@ def main():
             print("Put the tests back, or say why in the pull request's text on a line of its own:\n  Tests: <why>")
             bad += 1
 
-    guards = check_guards(changed)
+    # main's list judges, not the one in the change. Only the change that brings the list reads its own.
+    here = args.base if git("ls-tree", "--name-only", args.base, "--", RULES) else "HEAD"
+    try:
+        guards = check_guards(changed, read_rules(content(here, RULES)))
+    except (subprocess.CalledProcessError, ValueError) as wrong:
+        print(f"{RULES} cannot be read, so nothing is known about the rules: {wrong}", file=sys.stderr)
+        return 2
     pins = {
         new for old, new in changed
         if old == new and new in guards and new.startswith((".github/", ".pre-commit"))

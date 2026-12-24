@@ -25,6 +25,6 @@
     {"name": "kit-docs", "run": "scripts/check-docs.sh", "inputs": ["."]},
     {"name": "kit-examples", "run": "scripts/check-atlas.sh examples/breadbox && scripts/spec-check.sh examples/breadbox && python3 -m unittest discover examples/breadbox", "needs": ["python", "java"], "inputs": ["examples", "scripts/check-atlas.sh", "scripts/spec-check.sh", "@programs"]},
     {"name": "kit-tools", "run": "cd wasm && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --quiet --locked && ./build.sh --check", "needs": ["rust"], "inputs": ["wasm", "@programs", ":(glob).ahto/term/tools/*/tool.wasm"]},
-    {"name": "ci-self-test", "run": "python3 scripts/ci-pr-test.py", "needs": ["python"], "inputs": ["scripts/ci-pr.py", "scripts/ci-pr-test.py"]}
+    {"name": "ci-self-test", "run": "python3 scripts/ci-pr-test.py && python3 scripts/ci-merge-test.py", "needs": ["python"], "inputs": ["scripts/ci-pr.py", "scripts/ci-pr-test.py", "scripts/ci-merge.py", "scripts/ci-merge-test.py", "ci/merge.json", ".github", "CODEOWNERS", "docs/CODEOWNERS"]}
   ]
 }

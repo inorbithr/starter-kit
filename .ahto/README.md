@@ -4,7 +4,7 @@ What this project brings to ahto and Ahto Term. It is committed, so everybody wh
 
 | File | What it does |
 |---|---|
-| `term/types/*.toml` | Kinds of tabs: an agent that builds, an agent that reviews, the tests |
+| `term/types/*.toml` | Kinds of tabs: an agent that builds, an agent that reviews each push, the tests |
 | `term/workflows.toml` | Rules: what is stopped, and what a person is asked about |
 | `term/tools/<name>/` | Small programs that a rule asks: is there a key in this push, can this command be taken back |
 | `term/improver.toml` | Files and folders that never go to a model |
